@@ -36,7 +36,7 @@ function fake(question: () => Question, right: (q: Question, side: string, call:
 }
 
 test("numbers are read in Indonesian and English notation", () => {
-  const cases: [string, number | null][] = [["1.200.000", 1200000], ["1,200,000", 1200000], ["−1,57", -1.57], ["-1.57", -1.57], ["Rp540.000", 540000], ["300 byte", 300], ["1.234,5", 1234.5], ["0,125", 0.125], ["1 200", 1200], ["tidak tahu", null]];
+  const cases: [string, number | null][] = [["1.200.000", 1200000], ["1,200,000", 1200000], ["−1,57", -1.57], ["-1.57", -1.57], ["Rp540.000", 540000], ["300 byte", 300], ["1.234,5", 1234.5], ["0,125", 0.125], ["1 200", 1200], ["١٬٢٠٠", 1200], ["-١٫٥٧", -1.57], ["tidak tahu", null]];
   for (const [raw, n] of cases) assert.equal(parseNumber(raw), n, raw);
 });
 

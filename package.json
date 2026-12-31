@@ -15,6 +15,7 @@
     "half": "node src/cli.ts"
   },
   "dependencies": {
+    "@fontsource-variable/alexandria": "^6.0.2",
     "@fontsource-variable/bricolage-grotesque": "^6.0.3",
     "pdfjs-dist": "^6.5.438",
     "qrcode": "^1.5.4",

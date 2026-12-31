@@ -1,8 +1,12 @@
 import type { Part, PartAnswer, Question, Run, Side } from "./types.ts";
 
+/** Arabic keyboards type ١٢٣ with ٫ and ٬. */
+export const latinDigits = (s: string): string =>
+  s.replace(/[\u0660-\u0669\u06f0-\u06f9]/g, (d) => String(d.charCodeAt(0) & 15)).replace(/٫/g, ".").replace(/٬/g, ",");
+
 /** Reads "1.200.000", "1,200,000", "−1,57", "Rp540.000" and "300 byte". */
 export function parseNumber(raw: string): number | null {
-  let s = raw.replace(/[−–]/g, "-").replace(/rp\.?/i, "").replace(/(?<=\d)\s+(?=\d)/g, "");
+  let s = latinDigits(raw).replace(/[−–]/g, "-").replace(/rp\.?/i, "").replace(/(?<=\d)\s+(?=\d)/g, "");
   const m = s.match(/-?\d[\d.,]*/);
   if (!m) return null;
   s = m[0].replace(/[.,]+$/, "");
@@ -34,7 +38,7 @@ export function isCorrect(part: Part, value: string[]): boolean {
     return a.size === k.size && [...k].every((x) => a.has(x));
   }
   if (given.length !== 1) return false;
-  const [answer, key] = [given[0]!, part.key[0]!];
+  const [answer, key] = [latinDigits(given[0]!), part.key[0]!];
   if (part.type === "yesno") return yesNo(answer) !== null && yesNo(answer) === yesNo(key);
   if (part.type === "choice") return normal(answer) === normal(key);
   const a = parseNumber(answer), k = parseNumber(key);

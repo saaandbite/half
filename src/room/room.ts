@@ -1,6 +1,7 @@
 import type { Fact, Part, PartAnswer } from "../pipeline/types.ts";
 import { isCorrect } from "../pipeline/score.ts";
-import type { Concept, Session } from "./session.ts";
+import type { Lang } from "../lang.ts";
+import { localize, type Concept, type Session } from "./session.ts";
 
 export type Seat = "A" | "B";
 export type Phase = "lobby" | "question" | "reveal" | "merge" | "summary";
@@ -11,7 +12,7 @@ export const OFFLINE_MS = 6_000;
 const HELP_IDLE_MS = [90_000, 135_000];
 const HELP_WRONG = [2, 3];
 
-interface Player { name: string; token: string; seenAt: number }
+interface Player { name: string; token: string; seenAt: number; lang: Lang }
 interface Proposal { id: number; by: Seat; answers: PartAnswer[] }
 interface Result { solved: boolean; help: number; wrong: number }
 
@@ -60,10 +61,10 @@ export function createRoom(code: string, session: Session, now: number): Room {
 }
 
 /** Takes a free seat, or the seat of a phone that dropped out (its owner scanning the code again). */
-export function join(r: Room, name: string, token: string, now: number): Seat {
+export function join(r: Room, name: string, token: string, now: number, lang: Lang): Seat {
   const seat = !r.players.A ? "A" : !r.players.B ? "B" : !online(r.players.B, now) ? "B" : !online(r.players.A, now) ? "A" : null;
   if (!seat) throw new RoomError(409, "full");
-  r.players[seat] = { name: name || r.players[seat]?.name || (seat === "A" ? "Kiri" : "Kanan"), token, seenAt: now };
+  r.players[seat] = { name: name || r.players[seat]?.name || (seat === "A" ? "Kiri" : "Kanan"), token, seenAt: now, lang };
   return seat;
 }
 
@@ -133,11 +134,13 @@ export function act(r: Room, seat: Seat, action: Action) {
   raiseHelp(r);
 }
 
+/** `options` are the values phones send back; `optionLabels` is what this phone shows for them. */
+export type ShownPart = Omit<Part, "key"> & { optionLabels: string[] };
+
 export interface View {
   code: string;
   seat: Seat;
   phase: Phase;
-  title: string;
   index: number;
   total: number;
   names: Record<Seat, string | null>;
@@ -145,32 +148,35 @@ export interface View {
   ready: Record<Seat, boolean>;
   remaining: number;
   running: boolean;
-  question?: { prompt: string; card: Fact[]; parts: Omit<Part, "key">[]; proposal: Proposal | null; wrong: number; help: number; holders: Seat[] };
-  reveal?: { solved: boolean; prompt: string; cardA: Fact[]; cardB: Fact[]; parts: Part[]; explanation: string };
+  question?: { prompt: string; card: Fact[]; parts: ShownPart[]; proposal: Proposal | null; wrong: number; help: number; holders: Seat[] };
+  reveal?: { solved: boolean; prompt: string; cardA: Fact[]; cardB: Fact[]; parts: ShownPart[]; key: PartAnswer[]; explanation: string };
   /** Finished rows of the concept map. */
   map: { concept: Concept; solved: boolean; help: number; wrong: number }[];
 }
 
 /** What one phone may know. The other card and the key stay on the server until the question is over. */
-export function view(r: Room, seat: Seat, now: number): View {
-  const q = r.session.items[r.index]!.question;
+export function view(r: Room, seat: Seat, now: number, lang: Lang): View {
+  const item = r.session.items[r.index]!;
+  const q = localize(item, lang).question;
+  const parts = q.parts.map(({ id, label, type, options }, i): ShownPart => ({ id, label, type, options: item.question.parts[i]!.options, optionLabels: options }));
   const v: View = {
-    code: r.code, seat, phase: r.phase, title: r.session.title, index: r.index, total: r.session.items.length,
+    code: r.code, seat, phase: r.phase, index: r.index, total: r.session.items.length,
     names: { A: r.players.A?.name ?? null, B: r.players.B?.name ?? null },
     partnerOnline: online(r.players[other(seat)], now),
     ready: r.ready, remaining: r.remaining, running: r.phase === "question" && bothOnline(r, now),
-    map: r.results.map((res, i) => ({ ...res, concept: r.session.items[i]!.concept })),
+    // The name is split across both phones, so both must draw it in one language: the left phone's.
+    map: r.results.map((res, i) => ({ ...res, concept: { ...localize(r.session.items[i]!, lang).concept, name: localize(r.session.items[i]!, r.players.A?.lang ?? lang).concept.name } })),
   };
   if (r.phase === "question") {
     const holds = (card: Fact[]) => card.some((f) => f.twist);
     v.question = {
       prompt: q.prompt,
       card: (seat === "A" ? q.cardA : q.cardB).map((f) => ({ ...f, twist: r.help > 0 && f.twist })),
-      parts: q.parts.map(({ id, label, type, options }) => ({ id, label, type, options })),
+      parts,
       proposal: r.proposal, wrong: r.wrong, help: r.help,
       holders: r.help > 1 ? (["A", "B"] as const).filter((s) => holds(s === "A" ? q.cardA : q.cardB)) : [],
     };
   }
-  if (r.phase === "reveal") v.reveal = { solved: r.results.at(-1)!.solved, prompt: q.prompt, cardA: q.cardA, cardB: q.cardB, parts: q.parts, explanation: q.explanation };
+  if (r.phase === "reveal") v.reveal = { solved: r.results.at(-1)!.solved, prompt: q.prompt, cardA: q.cardA, cardB: q.cardB, parts, key: item.question.parts.map((p, i) => ({ id: p.id, value: p.type === "number" ? q.parts[i]!.key : p.key })), explanation: q.explanation };
   return v;
 }

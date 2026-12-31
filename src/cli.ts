@@ -6,12 +6,14 @@ import { readMaterial } from "./material.ts";
 import { ChatLlm, FallbackLlm, providersFromEnv } from "./pipeline/llm.ts";
 import { ROUNDS, buildSession, testQuestions, type PipelineEvent } from "./pipeline/pipeline.ts";
 import { selectPassages } from "./pipeline/text.ts";
+import type { Lang } from "./lang.ts";
+import { demoSession, localize } from "./room/session.ts";
 import type { Kind, Run } from "./pipeline/types.ts";
 
-const { positionals, values } = parseArgs({ allowPositionals: true, options: { topic: { type: "string", default: "" }, count: { type: "string", default: "5" }, kinds: { type: "string", default: "concept,calculation,process" }, writer: { type: "string", default: "" }, only: { type: "string", default: "" }, rounds: { type: "string", default: String(ROUNDS) } } });
+const { positionals, values } = parseArgs({ allowPositionals: true, options: { topic: { type: "string", default: "" }, count: { type: "string", default: "5" }, kinds: { type: "string", default: "concept,calculation,process" }, writer: { type: "string", default: "" }, lang: { type: "string", default: "en" }, only: { type: "string", default: "" }, rounds: { type: "string", default: String(ROUNDS) } } });
 const [command, file] = positionals;
-if (command !== "calibrate" && !(command === "make" && file)) {
-  console.log('Usage:\n  npm run half -- calibrate\n  npm run half -- make notes.pdf --topic "normalisasi 2NF" --count 5');
+if (command !== "calibrate" && command !== "demo" && !(command === "make" && file)) {
+  console.log('Usage:\n  npm run half -- calibrate\n  npm run half -- demo --lang en\n  npm run half -- make notes.pdf --topic "normalisasi 2NF" --count 5');
   process.exit(command ? 1 : 0);
 }
 
@@ -32,8 +34,10 @@ mkdirSync("logs", { recursive: true });
 const save = () => writeFileSync(`logs/${command}-${start}.json`, JSON.stringify({ log, usage: clients.flatMap((c) => c.usage) }, null, 2));
 
 try {
-  if (command === "calibrate") {
-    const picked = calibration.filter((c) => c.name.includes(values.only));
+  if (command === "calibrate" || command === "demo") {
+    // "demo" checks that a translation of the ready-made questions still needs both cards.
+    const all = command === "demo" ? demoSession.items.map((item) => { const l = localize(item, values.lang as Lang); return { name: `${values.lang} ${l.concept.name}`, shouldPass: true, question: l.question }; }) : calibration;
+    const picked = all.filter((c) => c.name.includes(values.only));
     const verdicts = await testQuestions(llm, picked.map((c) => c.question), rounds);
     const rows = picked.map((c, i) => ({ name: c.name, expected: c.shouldPass, ...verdicts[i]! }));
     for (const r of rows) console.log(`${r.expected === r.passed ? "agrees   " : "DISAGREES"} ${r.name}: expected ${r.expected ? "pass" : "fail"}, got ${r.passed ? "pass" : "fail"} | ${show(r.runs)}${r.reason ? ` | ${r.reason}` : ""}`);

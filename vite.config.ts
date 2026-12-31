@@ -16,7 +16,7 @@ function localApi(): Plugin {
     const out = await handleApi(
       new Request(`http://local${req.url}`, {
         method: req.method,
-        headers: { "x-seat": String(req.headers["x-seat"] ?? "") },
+        headers: { "x-seat": String(req.headers["x-seat"] ?? ""), "x-lang": String(req.headers["x-lang"] ?? "") },
         ...(req.method === "POST" ? { body: Buffer.concat(chunks) } : {}),
       }),
       store,

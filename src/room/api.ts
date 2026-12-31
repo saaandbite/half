@@ -1,4 +1,5 @@
 import { randomInt, randomUUID } from "node:crypto";
+import { isLang } from "../lang.ts";
 import { RoomError, act, createRoom, join, seatOf, tick, view, type Action, type Room } from "./room.ts";
 import { demoSession } from "./session.ts";
 import type { Store } from "./store.ts";
@@ -41,12 +42,14 @@ export async function handleApi(req: Request, store: Store, now: () => number = 
     const [, code = "", verb = ""] = new URL(req.url).pathname.replace(/^\/api\//, "").toUpperCase().split("/");
     const body: any = req.method === "POST" ? await req.json().catch(() => null) : null;
     const token = req.headers.get("x-seat") ?? "";
+    const asked = req.headers.get("x-lang");
+    const lang = isLang(asked) ? asked : "en";
 
     if (req.method === "POST" && !code) {
       const mine = randomUUID();
       for (let i = 0; i < 10; i++) {
         const room = createRoom(newCode(), demoSession, now());
-        join(room, cleanName(body?.name), mine, now());
+        join(room, cleanName(body?.name), mine, now(), lang);
         if (await store.insert(room)) return reply(201, { code: room.code, token: mine });
       }
       throw new RoomError(503, "busy");
@@ -55,7 +58,7 @@ export async function handleApi(req: Request, store: Store, now: () => number = 
       const mine = randomUUID();
       await change(store, code, (r) => {
         tick(r, now());
-        return { save: true, result: join(r, cleanName(body?.name), mine, now()) };
+        return { save: true, result: join(r, cleanName(body?.name), mine, now(), lang) };
       });
       return reply(200, { code, token: mine });
     }
@@ -67,10 +70,11 @@ export async function handleApi(req: Request, store: Store, now: () => number = 
         const phase = r.phase;
         tick(r, t);
         const me = r.players[seat]!;
-        const stale = t - me.seenAt >= SEEN_EVERY_MS;
+        const stale = t - me.seenAt >= SEEN_EVERY_MS || me.lang !== lang;
+        me.lang = lang;
         if (action || stale) me.seenAt = t;
         if (action) act(r, seat, action);
-        return { save: !!action || stale || r.phase !== phase, result: view(r, seat, t) };
+        return { save: !!action || stale || r.phase !== phase, result: view(r, seat, t, lang) };
       });
       return reply(200, v);
     }

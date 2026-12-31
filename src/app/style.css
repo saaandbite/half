@@ -1,8 +1,10 @@
 @import "tailwindcss";
 @import "@fontsource-variable/bricolage-grotesque";
 
+@import "@fontsource-variable/alexandria";
+
 @theme {
-  --font-sans: "Bricolage Grotesque Variable", system-ui, sans-serif;
+  --font-sans: "Bricolage Grotesque Variable", "Alexandria Variable", "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
   /* Two inks and what they make when printed over each other. */
   --color-coral: #ff7452;
   --color-azure: #56b9f2;
@@ -39,3 +41,8 @@
 @media (prefers-reduced-motion: reduce) {
   .flood, .rise, .rise-now { animation: none; }
 }
+
+/* Arabic marks and Chinese characters need more room than tight Latin headings. */
+:lang(ar) h1, :lang(ar) h2 { line-height: 1.4; }
+:lang(zh) h1, :lang(zh) h2 { line-height: 1.2; }
+h1[aria-label="HALF"] { line-height: 1 !important; }

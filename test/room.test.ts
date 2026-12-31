@@ -2,13 +2,16 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { handleApi } from "../src/room/api.ts";
 import { QUESTION_MS, type View } from "../src/room/room.ts";
-import { demoSession } from "../src/room/session.ts";
+import { demoSession, localize } from "../src/room/session.ts";
+import { LANGS } from "../src/lang.ts";
+import { isCorrect } from "../src/pipeline/score.ts";
+import { validateQuestion } from "../src/pipeline/validate.ts";
 import { MemoryStore, type Store } from "../src/room/store.ts";
 
 function world(store: Store = new MemoryStore()) {
   let now = 1_000_000;
-  const call = async (method: string, path: string, token = "", body?: unknown) => {
-    const res = await handleApi(new Request(`http://x/api/rooms${path}`, { method, headers: { "x-seat": token }, ...(body ? { body: JSON.stringify(body) } : {}) }), store, () => now);
+  const call = async (method: string, path: string, token = "", body?: unknown, lang = "id") => {
+    const res = await handleApi(new Request(`http://x/api/rooms${path}`, { method, headers: { "x-seat": token, "x-lang": lang }, ...(body ? { body: JSON.stringify(body) } : {}) }), store, () => now);
     return { status: res.status, body: (await res.json()) as any };
   };
   return {
@@ -162,4 +165,38 @@ test("two phones saving at once both count", async () => {
   await Promise.all([a, b].map((t) => act(t, { type: "ready", phase: "lobby", index: 0 })));
   assert.equal((await see(a)).phase, "question");
   assert.ok(clash > 0);
+});
+
+test("every demo question is complete in every language, with the same numbers and answers", () => {
+  const numbers = (s: string) => (s.match(/\d[\d.,]*/g) ?? []).map((n) => n.replace(/\D/g, "")).sort();
+  for (const item of demoSession.items)
+    for (const lang of LANGS) {
+      const { question: q, concept } = localize(item, lang);
+      assert.deepEqual(validateQuestion(q), [], lang);
+      if (lang !== "id") assert.notEqual(q.prompt, item.question.prompt);
+      for (const card of ["cardA", "cardB"] as const) q[card].forEach((f, i) => assert.deepEqual(numbers(f.text), numbers(item.question[card][i]!.text), `${lang} ${f.id}`));
+      q.parts.forEach((p, i) => { assert.equal(p.options.length, item.question.parts[i]!.options.length); if (p.type === "number") assert.ok(isCorrect(item.question.parts[i]!, p.key)); });
+      assert.ok(concept.name && concept.left && concept.right);
+    }
+});
+
+test("two languages in one room: each phone reads its own, answers still match", async () => {
+  const w = world();
+  const { code, a, b, ready } = await w.start();
+  await ready("lobby");
+  const view = async (t: string, lang: string) => (await w.call("GET", `/${code}`, t, undefined, lang)).body as View;
+  const [va, vb] = [await view(a, "ar"), await view(b, "zh")];
+  assert.match(va.question!.prompt, /الأعمدة/);
+  assert.match(vb.question!.prompt, /哪些列/);
+  assert.ok(!JSON.stringify(va).includes("double degree"));
+  const pick = ["StudentID", "CourseID", "Credits", "Grade", "Major"].map((l) => va.question!.parts[0]!.options[va.question!.parts[0]!.optionLabels.indexOf(l)]!);
+  const p = (await w.call("POST", `/${code}/act`, a, { type: "propose", index: 0, answers: [{ id: "p1", value: pick }] }, "ar")).body.question.proposal;
+  const done = (await w.call("POST", `/${code}/act`, b, { type: "agree", proposal: p.id }, "zh")).body as View;
+  assert.ok(done.reveal!.solved);
+  for (const t of [a, b]) await w.call("POST", `/${code}/act`, t, { type: "ready", phase: "reveal", index: 0 }, t === a ? "ar" : "zh");
+  const q2 = (await w.call("POST", `/${code}/act`, a, { type: "propose", index: 1, answers: keyOf(1) }, "ar")).body.question.proposal;
+  await w.call("POST", `/${code}/act`, b, { type: "agree", proposal: q2.id }, "zh");
+  const names = [(await view(a, "ar")).map[1]!.concept, (await view(b, "zh")).map[1]!.concept];
+  assert.equal(names[0]!.name, names[1]!.name, "a name cut in two is one word");
+  assert.notEqual(names[0]!.right, names[1]!.right);
 });

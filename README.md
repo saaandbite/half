@@ -23,6 +23,10 @@ Open the *Network* address it prints on two phones on the same wifi. One starts 
 
 Phones ask the server for changes every 0.8 seconds. Rooms live in the server's memory for now, so they are lost when it restarts.
 
+## Languages
+
+English, Indonesian, Chinese and Arabic (right to left), for the interface and the ready-made questions. Each phone picks its own; answers are exchanged as language-neutral values, so two people can play in different languages. `npm run half -- demo --lang en` runs the one-sided test on a translation. English, Indonesian and Chinese passed (31 Dec 2026). Arabic has not been run yet, and no native speaker has reviewed the Chinese or Arabic.
+
 ## How the question pipeline works
 
 1. **Read** a text file or PDF in plain code, drop repeated headers and page numbers, and keep only the passages closest to the topic.

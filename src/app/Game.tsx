@@ -1,18 +1,18 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import QRCode from "qrcode";
 import type { Fact } from "../pipeline/types.ts";
 import type { Seat, View } from "../room/room.ts";
 import { AnswerList, PartInput, isComplete, toDraft, type Draft } from "./Answer.tsx";
 import { ConceptMap } from "./Map.tsx";
 import { useAwake, useRoom, type Live } from "./client.ts";
-import { useText } from "./i18n.ts";
+import { LangContext, useText } from "./i18n.ts";
 
 type T = ReturnType<typeof useText>;
 const otherSeat = (s: Seat): Seat => (s === "A" ? "B" : "A");
 const nameOf = (v: View, s: Seat, t: T) => v.names[s] ?? (s === "A" ? t.left : t.right);
 
 export function Game({ code, onLost, onLeave }: { code: string; onLost: (why: string) => void; onLeave: () => void }) {
-  const live = useRoom(code);
+  const live = useRoom(code, useContext(LangContext));
   const { view: v, lost } = live;
   const t = useText();
   useAwake();
@@ -51,7 +51,7 @@ function Invite({ code, t }: { code: string; t: T }) {
   return (
     <div className="flex flex-col items-center gap-5 rounded-3xl bg-sheet p-6 text-both">
       <div role="img" aria-label={link} className="aspect-square w-full max-w-60" dangerouslySetInnerHTML={{ __html: svg }} />
-      <p className="text-center leading-snug">{t.orCode}<strong className="mt-1 block text-5xl font-extrabold tracking-[0.12em]">{code}</strong></p>
+      <p className="text-center leading-snug">{t.orCode}<strong dir="ltr" className="mt-1 block text-5xl font-extrabold tracking-[0.12em]">{code}</strong></p>
       <button onClick={() => navigator.clipboard?.writeText(link).then(() => setCopied(true), () => {})} className="min-h-11 px-3 font-semibold underline underline-offset-4">{copied ? t.copied : t.copy}</button>
     </div>
   );
@@ -91,7 +91,7 @@ function CardFacts({ facts, showIds }: { facts: Fact[]; showIds?: boolean }) {
     <ul className="space-y-4">
       {facts.map((f) => (
         <li key={f.id} className={`flex gap-3 text-xl leading-snug ${f.twist ? "font-bold" : ""}`}>
-          {(showIds || f.twist) && <span className="shrink-0 font-bold">{f.twist ? "★" : ""}{showIds ? f.id : ""}</span>}
+          {(showIds || f.twist) && <span dir="ltr" className="shrink-0 font-bold">{f.twist ? "★" : ""}{showIds ? f.id : ""}</span>}
           <span className="min-w-0 break-words">{f.text}</span>
         </li>
       ))}
@@ -130,8 +130,8 @@ function Question({ v, live, t }: ScreenProps) {
       </div>
       <div className="mx-auto flex min-h-dvh max-w-lg flex-col gap-6 p-5">
         <header className="flex items-baseline justify-between text-lg font-semibold">
-          <span>{v.index + 1}/{v.total}</span>
-          <span role="timer" className="text-3xl font-extrabold tabular-nums">{Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}</span>
+          <span dir="ltr">{v.index + 1}/{v.total}</span>
+          <span dir="ltr" role="timer" className="text-3xl font-extrabold tabular-nums">{Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}</span>
         </header>
         <h1 className="text-[1.7rem] leading-[1.12] font-extrabold text-pretty">{q.prompt}</h1>
         <section className="rounded-3xl bg-sheet p-5">
@@ -181,7 +181,7 @@ function Reveal({ v, live, t }: ScreenProps) {
           <ConceptMap rows={v.map} only={v.index} seat={v.seat} />
           <figcaption className="px-6 text-base opacity-85">{t.piece}</figcaption>
         </figure>
-        <section className="px-6"><AnswerList parts={r.parts} answers={r.parts.map((p) => ({ id: p.id, value: p.key }))} /></section>
+        <section className="px-6"><AnswerList parts={r.parts} answers={r.key} /></section>
         <section className="px-6"><h2 className="mb-1 text-lg font-bold">{t.why}</h2><p className="text-lg leading-relaxed text-pretty">{r.explanation}</p></section>
         <section className="px-6">
           <h2 className="mb-3 text-lg font-bold">{t.allFacts}</h2>
@@ -199,7 +199,7 @@ function Reveal({ v, live, t }: ScreenProps) {
 function Merge({ v, live, t }: ScreenProps) {
   const left = v.seat === "A";
   return (
-    <main className={`flex min-h-dvh flex-col bg-both text-sheet ${left ? "" : "text-right"}`}>
+    <main className={`flex min-h-dvh flex-col bg-both text-sheet ${left ? "text-left" : "text-right"}`}>
       {/* The drawing hangs from the bottom edge, so phones of different heights still line up. */}
       <header className="grow p-6">
         <h1 className="text-3xl leading-none font-extrabold text-balance">{t.merge}</h1>

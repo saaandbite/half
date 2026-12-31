@@ -2,7 +2,8 @@ import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Game } from "./Game.tsx";
 import { ApiError, enter, forgetSeat, savedSeat } from "./client.ts";
-import { LangContext, errorText, texts, useText, type Lang } from "./i18n.ts";
+import { LangContext, errorText, langNames, texts, useText } from "./i18n.ts";
+import { LANGS, isLang, type Lang } from "../lang.ts";
 import "./style.css";
 
 const codeInUrl = () => (new URLSearchParams(location.search).get("r") ?? "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
@@ -18,7 +19,7 @@ function Home({ invited, error, onEnter, lang, setLang }: { invited: string; err
     setProblem(null);
     localStorage.setItem("half-name", name.trim());
     try {
-      onEnter(await enter(name, room));
+      onEnter(await enter(name, lang, room));
     } catch (e) {
       setProblem(errorText(t, e instanceof ApiError ? e.message : ""));
       setBusy(false);
@@ -26,9 +27,11 @@ function Home({ invited, error, onEnter, lang, setLang }: { invited: string; err
   };
   return (
     <main className="relative flex min-h-dvh flex-col overflow-hidden pt-14 bg-[linear-gradient(90deg,var(--color-coral)_50%,var(--color-azure)_50%)]">
-      <button onClick={() => setLang(lang === "id" ? "en" : "id")} className="absolute top-3 right-3 z-10 min-h-11 px-3 font-semibold underline underline-offset-4">{lang === "id" ? "English" : "Bahasa Indonesia"}</button>
+      <select aria-label={t.language} value={lang} onChange={(e) => setLang(e.target.value as Lang)} className="absolute top-3 right-3 z-10 min-h-11 rounded-xl bg-both px-3 font-semibold text-sheet">
+        {LANGS.map((l) => <option key={l} value={l} lang={l}>{langNames[l]}</option>)}
+      </select>
       {/* One word on two phones: the halves sit out of line until people do too. */}
-      <h1 aria-label="HALF" className="relative my-auto h-[46vw] max-h-72 text-[min(40vw,16rem)] leading-none font-extrabold tracking-[-0.05em] select-none">
+      <h1 aria-label="HALF" dir="ltr" className="relative my-auto h-[46vw] max-h-72 text-[min(40vw,16rem)] leading-none font-extrabold tracking-[-0.05em] select-none">
         {[["-4%", "inset(0 50% 0 0)"], ["12%", "inset(0 0 0 50%)"]].map(([y, clip]) => (
           <span key={y} aria-hidden="true" className="absolute inset-x-0 text-center" style={{ transform: `translateY(${y})`, clipPath: clip }}>HALF</span>
         ))}
@@ -45,7 +48,7 @@ function Home({ invited, error, onEnter, lang, setLang }: { invited: string; err
             <p className="opacity-85">{t.demoSet}</p>
             <div className="flex items-center gap-3 border-t-2 border-sheet/20 pt-4">
               <label htmlFor="code" className="mr-auto font-semibold">{t.joinCode}</label>
-              <input id="code" value={code} placeholder={t.code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4))} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (code.length === 4) void go(code); } }} autoCapitalize="characters" autoComplete="off" className="h-12 w-28 rounded-xl border-2 border-sheet/60 bg-transparent px-3 text-center text-xl font-bold placeholder:font-normal placeholder:text-sheet/70" />
+              <input id="code" dir="ltr" value={code} placeholder={t.code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4))} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (code.length === 4) void go(code); } }} autoCapitalize="characters" autoComplete="off" className="h-12 w-28 rounded-xl border-2 border-sheet/60 bg-transparent px-3 text-center text-xl font-bold placeholder:font-normal placeholder:text-sheet/70" />
               <button type="button" disabled={busy || code.length !== 4} onClick={() => void go(code)} className="h-12 rounded-xl bg-sheet px-4 font-bold text-both disabled:opacity-45">{t.join}</button>
             </div>
           </>
@@ -56,11 +59,11 @@ function Home({ invited, error, onEnter, lang, setLang }: { invited: string; err
 }
 
 function App() {
-  const [lang, setLang] = useState<Lang>(() => (localStorage.getItem("half-lang") as Lang | null) ?? (navigator.language.startsWith("id") ? "id" : "en"));
+  const [lang, setLang] = useState<Lang>(() => [localStorage.getItem("half-lang"), ...navigator.languages.map((l) => l.slice(0, 2))].find(isLang) ?? "en");
   const [invited, setInvited] = useState(codeInUrl);
   const [playing, setPlaying] = useState(() => (invited && savedSeat(invited) ? invited : ""));
   const [lost, setLost] = useState<string | null>(null);
-  useEffect(() => { document.documentElement.lang = lang; localStorage.setItem("half-lang", lang); }, [lang]);
+  useEffect(() => { document.documentElement.lang = lang === "zh" ? "zh-Hans" : lang; document.documentElement.dir = lang === "ar" ? "rtl" : "ltr"; localStorage.setItem("half-lang", lang); }, [lang]);
   const show = (code: string) => {
     history.replaceState(null, "", code ? `/?r=${code}` : "/");
     setInvited(code);

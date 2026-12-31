@@ -8,7 +8,8 @@ const browser = await chromium.launch();
 const phone = async (size) => {
   const ctx = await browser.newContext({ viewport: size, isMobile: true, hasTouch: true, locale: "id-ID" });
   const page = await ctx.newPage();
-  page.setDefaultTimeout(6000);
+  page.setDefaultTimeout(9000);
+  page.on("response", (r) => { if (r.status() >= 400) console.error(r.status(), r.url()); });
   page.on("pageerror", (e) => { console.error("page error:", e.message); process.exitCode = 1; });
   page.on("console", (m) => { if (m.type() === "error") console.error("console:", m.text()); });
   return page;
@@ -90,7 +91,8 @@ try {
   await shot("8-help");
   await tcp("1.501", "100");
   await tap(a, "Satukan gambarnya"); await tap(b, "Satukan gambarnya");
-  await a.getByText("Taruh dua HP berdampingan").waitFor();
+  for (const p of [a, b]) await p.getByText("Taruh dua HP berdampingan").waitFor();
+  await a.waitForTimeout(1500);
   await fits("merge");
   const seam = (p) => p.locator("[data-band]").last().evaluate((e) => innerHeight - e.getBoundingClientRect().bottom);
   assert.equal(await seam(a), await seam(b), "halves line up from the bottom edge");

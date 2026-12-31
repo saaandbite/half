@@ -3,12 +3,22 @@ import { LANGS, type Lang } from "../lang.ts";
 import { ApiError, enter } from "./client.ts";
 import { errorText, langNames, useText } from "./i18n.ts";
 
+const short: Record<Lang, string> = { en: "EN", id: "ID", zh: "中", ar: "ع" };
+
+/** All four languages in view, one tap each, with a marker that slides to the chosen one. */
 export function LangPicker({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) {
   const t = useText();
   return (
-    <select aria-label={t.language} value={lang} onChange={(e) => setLang(e.target.value as Lang)} className="min-h-11 rounded-xl border-2 border-ink bg-sheet px-2 font-semibold">
-      {LANGS.map((l) => <option key={l} value={l} lang={l}>{langNames[l]}</option>)}
-    </select>
+    <fieldset dir="ltr" className="relative flex rounded-full border-3 border-ink bg-sheet p-0.5">
+      <legend className="sr-only">{t.language}</legend>
+      <span aria-hidden="true" className="absolute inset-y-0.5 left-0.5 w-10 rounded-full bg-ink transition-transform duration-400 ease-[cubic-bezier(.34,1.56,.64,1)]" style={{ transform: `translateX(${LANGS.indexOf(lang) * 100}%)` }} />
+      {LANGS.map((l) => (
+        <label key={l} title={langNames[l]} className={`relative grid h-10 w-10 cursor-pointer place-items-center rounded-full font-title text-base font-semibold transition-colors duration-200 has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink ${l === lang ? "text-sheet" : ""}`}>
+          <input type="radio" name="lang" value={l} checked={l === lang} onChange={() => setLang(l)} aria-label={langNames[l]} className="absolute inset-0 cursor-pointer appearance-none rounded-full outline-none" />
+          <span aria-hidden="true" lang={l} className={l === "ar" ? "-mt-2 text-xl" : l === "zh" ? "text-lg" : ""}>{short[l]}</span>
+        </label>
+      ))}
+    </fieldset>
   );
 }
 
@@ -59,7 +69,7 @@ export function JoinPage({ code, lang, setLang, onEnter }: { code: string; lang:
   const t = useText();
   return (
     <main data-seat="B" className="flex h-dvh min-h-[34rem] flex-col overflow-hidden bg-mine">
-      <div className="flex items-center justify-between p-4"><img src="/brand/lockup.svg" alt="HALF" className="h-9" /><LangPicker lang={lang} setLang={setLang} /></div>
+      <div className="flex items-center justify-between p-4"><img src="/brand/lockup.svg" alt="HALF" className="h-8" /><LangPicker lang={lang} setLang={setLang} /></div>
       <h1 className="px-6 pt-2 text-5xl">{t.inviteTitle}</h1>
       <img src="/art/lobby-right.webp" alt="" className="mx-auto mt-3 min-h-0 w-full flex-1 object-contain object-bottom" />
       <div className="border-t-3 border-ink bg-sheet p-6 pb-8"><div className="mx-auto max-w-lg"><EnterForm lang={lang} invited={code} onEnter={onEnter} /></div></div>

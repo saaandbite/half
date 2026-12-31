@@ -96,7 +96,7 @@ try {
   assert.equal(await seam(a), await seam(b), "halves line up from the bottom edge");
   await shot("9-merge");
   await tap(a, "Sudah menyatu"); await tap(b, "Sudah menyatu");
-  await a.getByText("Ayu dan Bima, selesai!").waitFor();
+  await Promise.all([a, b].map((p) => p.locator("[data-whale]").waitFor()));
   await a.waitForTimeout(1500);
   // Distance from the seam: the same on both phones, or the whale would jump between them.
   const whale = (p, side) => p.locator("[data-whale]").evaluate((e, s) => { const b = e.getBoundingClientRect(); return b.left + b.width / 2 - (s === "A" ? innerWidth : 0); }, side);
@@ -105,7 +105,8 @@ try {
   console.log(`Whale offset between phones: ${Math.round(Math.abs(wa - wb))} px`);
   if (shots) await Promise.all([a.screenshot({ path: `${shots}/10-whale-a.png` }), b.screenshot({ path: `${shots}/10-whale-b.png` })]);
   await a.waitForTimeout(3800);
-  assert.ok(await a.locator(".vanish").evaluate((e) => getComputedStyle(e).visibility === "hidden"), "the whale clears the screen");
+  assert.ok(await a.locator("[data-sky]").evaluate((e) => getComputedStyle(e).visibility === "hidden"), "the whale clears the screen");
+  await a.getByText("Ayu dan Bima, selesai!").waitFor();
   const [download] = await Promise.all([a.waitForEvent("download"), tap(a, "Simpan gambarnya")]).catch(() => []);
   if (shots && download) await download.saveAs(`${shots}/12-kept.png`);
   await shot("11-summary");

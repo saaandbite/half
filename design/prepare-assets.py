@@ -22,9 +22,16 @@ for name in ("og", "devpost-thumbnail"):
 
 # The hero sky: blend the painted scene softly into the flat halves, and add sky on top for tall screens.
 PERIOD, CUSP = 136, 131  # one cloud lobe of the seam, in pixels, and where the first one ends
-for name, start, extra in (("wide", 536, 3), ("tall", 640, 6)):
+for name, start, extra in (("wide", 536, 3), ("tall", 640, 10)):
     im = Image.open(P / "landing" / f"sky-{name}.webp").convert("RGB")
     w, h = im.size
+    if name == "wide":
+        # The middle of the table is painted into the sky. Lift it out as its own layer and
+        # cover the hole with the water just above, so the table can close when the friends meet.
+        box = (904, 1190, 1496, 1294)
+        im.crop((908, 1194, 1492, 1290)).save(P / "landing" / "hero-table.webp", quality=90, method=6)
+        water = im.crop((box[0], box[1] - 106, box[2], box[3] - 106))
+        im.paste(water, box[:2])
     lobe = im.crop((0, CUSP, w, CUSP + PERIOD))
     flat = Image.new("RGB", (w, h + PERIOD * extra))
     for y in range((CUSP % PERIOD) - PERIOD, flat.height, PERIOD):

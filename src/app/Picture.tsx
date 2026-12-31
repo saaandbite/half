@@ -18,7 +18,7 @@ export function Picture({ rows, seat, only, label }: { rows: View["map"]; seat: 
       <div className="shrink-0" style={{ width: half }}>
         {rows.map(({ concept, solved }, i) =>
           only !== undefined && i !== only ? null : (
-            <div key={i} data-band className="join sync relative overflow-hidden" style={{ height: BAND * scale, "--at": `${(only === undefined ? i * 0.18 : 0.75) + 0.1}s` } as React.CSSProperties}>
+            <div key={i} data-band className="relative overflow-hidden" style={{ height: BAND * scale }}>
               <div className={`absolute inset-0 ${solved ? "" : "opacity-60 grayscale"}`} style={{ backgroundImage: "url(/art/merge.webp)", backgroundSize: `${half * 2}px auto`, backgroundPosition: `${left ? 0 : -half}px ${-BAND * i * scale}px` }} />
               <div className="absolute grid place-items-center font-title text-[2rem] text-ink font-semibold whitespace-nowrap" style={{ top: 48 * scale, height: 140 * scale, [left ? "right" : "left"]: 0, transform: `translateX(${left ? 50 : -50}%)` }}>{concept.name}</div>
             </div>

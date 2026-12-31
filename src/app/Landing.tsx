@@ -2,40 +2,64 @@ import { useState } from "react";
 import type { Lang } from "../lang.ts";
 import { LangPicker, StartSheet } from "./Home.tsx";
 import { useText } from "./i18n.ts";
+import { gsap, petals, useMotion } from "./motion.ts";
 
 export function Landing({ lang, setLang, error, onEnter }: { lang: Lang; setLang: (l: Lang) => void; error: string | null; onEnter: (code: string) => void }) {
   const t = useText();
   const [starting, setStarting] = useState(!!error);
   const play = <button onClick={() => setStarting(true)} className="btn btn-ink">{t.play}</button>;
+  const hero = useMotion<HTMLElement>((root) => {
+    // The two friends slide in from their own side and everything starts when they meet.
+    const tl = gsap.timeline({ defaults: { ease: "power4.out" } });
+    tl.from("[data-a]", { xPercent: -110, duration: 1 }, 0)
+      .from("[data-b]", { xPercent: 110, duration: 1 }, 0)
+      .fromTo("[data-ring]", { scale: 0, autoAlpha: 0.9 }, { scale: 1, autoAlpha: 0, duration: 1.1, stagger: 0.14, ease: "power2.out" }, 0.62);
+    petals(root.querySelector<HTMLElement>("[data-burst]")!, 1, tl, 0.66, 10);
+    petals(root.querySelector<HTMLElement>("[data-burst]")!, -1, tl, 0.66, 10);
+    tl.from(".table", { scaleX: 0, duration: 0.5, ease: "back.out(1.3)" }, 0.55);
+    // A light breeze: petals keep drifting across the table.
+    root.querySelectorAll<HTMLElement>("[data-drift]").forEach((p, i) => {
+      gsap.fromTo(p, { x: -60, y: () => root.offsetHeight * gsap.utils.random(0.3, 0.6), autoAlpha: 1, rotation: 0 }, { x: () => innerWidth + 60, y: "+=" + gsap.utils.random(120, 320), rotation: gsap.utils.random(400, 1100), duration: gsap.utils.random(9, 16), delay: 1.4 + i * 1.7, ease: "none", repeat: -1, repeatDelay: gsap.utils.random(0, 3) });
+    });
+    // Leaving the page pulls them apart again.
+    const away = { trigger: root, start: "top top", end: "bottom 20%", scrub: 0.6 };
+    gsap.to("[data-pull-a]", { xPercent: -45, ease: "none", scrollTrigger: away });
+    gsap.to("[data-pull-b]", { xPercent: 45, ease: "none", scrollTrigger: away });
+    if (!matchMedia("(hover: hover)").matches) return;
+    // The whole scene leans toward the pointer as one piece, so the table never comes apart.
+    const x = gsap.quickTo("[data-scene]", "x", { duration: 0.9, ease: "power3" }), y = gsap.quickTo("[data-scene]", "y", { duration: 0.9, ease: "power3" });
+    const move = (e: PointerEvent) => { x((e.clientX / innerWidth - 0.5) * -26); y((e.clientY / innerHeight) * -12 + 12); };
+    root.addEventListener("pointermove", move);
+    return () => root.removeEventListener("pointermove", move);
+  });
+  const words = useMotion<HTMLDivElement>(() => {
+    gsap.timeline()
+      .from("[data-word]", { yPercent: 120, rotation: 7, autoAlpha: 0, stagger: 0.055, duration: 0.65, ease: "back.out(1.7)" }, 0.25)
+      .from("[data-after]", { y: 22, autoAlpha: 0, stagger: 0.1, duration: 0.5, ease: "power3.out" }, 0.75);
+  }, [lang]);
   return (
     <>
-      <header className="absolute inset-x-0 top-0 z-20 flex items-center justify-between p-4 md:px-8"><img src="/brand/lockup.svg" alt="HALF" className="h-9 md:h-11" /><LangPicker lang={lang} setLang={setLang} /></header>
+      <header className="absolute inset-x-0 top-0 z-20 flex items-center justify-between p-4 md:px-8"><img src="/brand/lockup.svg" alt="HALF" className="h-8 md:h-11" /><LangPicker lang={lang} setLang={setLang} /></header>
       <main>
-        <section className="relative h-[max(100svh,46rem)] overflow-hidden bg-[linear-gradient(90deg,var(--color-coral)_50%,var(--color-azure)_50%)] md:h-[max(100svh,62vw)]">
-          <div dir="ltr" className="stage">
+        <section ref={hero} className="relative min-h-svh overflow-hidden pb-[73vw] bg-[linear-gradient(90deg,var(--color-coral)_50%,var(--color-azure)_50%)] md:h-[max(100svh,62vw)] md:pb-0">
+          <div data-scene dir="ltr" className="stage scale-[1.02]">
             <picture><source media="(min-width: 768px)" srcSet="/landing/hero-sky-wide.webp" /><img src="/landing/hero-sky-tall.webp" alt="" className="absolute inset-0 size-full" /></picture>
-            <img src="/landing/hero-left.webp" alt="" className="friend friend-a" />
-            <img src="/landing/hero-right.webp" alt="" className="friend friend-b" />
+            <span data-ring className="invisible absolute bottom-[8%] left-1/4 aspect-square w-1/2 rounded-full border-[14px] border-sheet" /><span data-ring className="invisible absolute bottom-[8%] left-1/4 aspect-square w-1/2 rounded-full border-[8px] border-sheet" />
+            <span data-burst className="absolute bottom-[26%] left-1/2" />
+            <img src="/landing/hero-table.webp" alt="" className="table" />
+            <div data-pull-a className="friend friend-a"><div data-a><img src="/landing/hero-left.webp" alt="" className="w-full" /></div></div>
+            <div data-pull-b className="friend friend-b"><div data-b><img src="/landing/hero-right.webp" alt="" className="w-full" /></div></div>
           </div>
-          <div className="relative z-10 mx-auto flex max-w-5xl flex-col items-center px-6 pt-22 text-center md:pt-24">
-            <h1 className="max-w-[17ch] text-[2.7rem] md:text-[clamp(3rem,5.2vw,5rem)]">{t.homeTitle}</h1>
-            <p className="mt-4 max-w-[46ch] text-lg leading-snug font-medium">{t.homeText}</p>
-            <div className="mt-6 flex flex-wrap justify-center gap-4">{play}<a href="/?both" className="btn btn-sheet hidden items-center lg:inline-flex">{t.both}</a></div>
+          <div dir="ltr" aria-hidden="true" className="pointer-events-none absolute inset-0">{Array.from({ length: 7 }, (_, i) => <i key={i} data-drift className="petal bg-[#ff9db0]" />)}</div>
+          <div ref={words} key={lang} className="relative z-10 mx-auto flex max-w-5xl flex-col items-center px-6 pt-22 pb-6 text-center md:pt-24">
+            <h1 className="max-w-[17ch] text-[2.7rem] md:text-[clamp(3rem,5.2vw,5rem)]">{t.homeTitle.split(" ").map((w, i) => <span key={i}><span data-word className="inline-block">{w}</span> </span>)}</h1>
+            <p data-after className="mt-4 max-w-[46ch] text-lg leading-snug font-medium">{t.homeText}</p>
+            <div data-after className="mt-6 flex flex-wrap justify-center gap-4">{play}<a href="/?both" className="btn btn-sheet hidden items-center lg:inline-flex">{t.both}</a></div>
           </div>
         </section>
         <Alone />
-        <section className="mx-auto max-w-6xl px-6 py-20">
-          <h2 className="text-4xl md:text-5xl">{t.howTitle}</h2>
-          <ol className="mt-10 grid gap-12 md:grid-cols-3 md:gap-8">
-            {t.how.map(([title, text], i) => (
-              <li key={i} className="flex flex-col">
-                <img loading="lazy" src={["/landing/step-split.webp", "/landing/step-talk.webp", "/landing/step-join.webp"][i]} alt="" className="h-56 w-full object-contain md:h-64" />
-                <h3 className="mt-5 text-3xl">{title}</h3>
-                <p className="mt-2 max-w-[36ch] text-lg leading-snug">{text}</p>
-              </li>
-            ))}
-          </ol>
-        </section>
+        <Steps />
+        <Join />
         <section className="on-ink bg-ink text-sheet">
           <div className="mx-auto grid max-w-6xl items-center gap-10 px-6 py-16 md:grid-cols-2 md:py-20">
             <div>
@@ -46,7 +70,7 @@ export function Landing({ lang, setLang, error, onEnter }: { lang: Lang; setLang
           </div>
         </section>
         <section className="overflow-hidden bg-[linear-gradient(90deg,var(--color-coral)_50%,var(--color-azure)_50%)] px-6 py-16 text-center">
-          <img loading="lazy" src="/landing/whale.webp" alt="" className="bob mx-auto w-full max-w-3xl" />
+          <Swim />
           <h2 className="mt-8 text-4xl md:text-6xl">{t.endTitle}</h2>
           <div className="mt-7">{play}</div>
           <p className="mx-auto mt-7 max-w-[52ch] font-medium">{t.now}</p>
@@ -104,4 +128,67 @@ function HalfCard({ title, facts, className }: { title: string; facts: string[];
       <ul className="mt-3 space-y-3 text-lg leading-snug md:text-xl">{facts.map((f, i) => <li key={i} dir="auto">{f}</li>)}</ul>
     </div>
   );
+}
+
+function Steps() {
+  const t = useText();
+  const ref = useMotion<HTMLElement>((root) => {
+    root.querySelectorAll("li").forEach((li, i) => {
+      gsap.timeline({ scrollTrigger: { trigger: li, start: "top 78%" } })
+        .from(li.querySelector("img"), { x: i ? 120 : -120, rotation: i ? 8 : -8, autoAlpha: 0, duration: 0.8, ease: "back.out(1.4)" })
+        .from(li.querySelectorAll("h3, p"), { y: 24, autoAlpha: 0, stagger: 0.1, duration: 0.45, ease: "power3.out" }, 0.25);
+    });
+  });
+  return (
+    <section ref={ref} className="mx-auto max-w-5xl overflow-x-clip px-6 pt-24 pb-10">
+      <h2 className="text-4xl md:text-5xl">{t.howTitle}</h2>
+      <ol className="mt-10 grid gap-14 md:grid-cols-2">
+        {t.how.slice(0, 2).map(([title, text], i) => (
+          <li key={i}>
+            <img src={["/landing/step-split.webp", "/landing/step-talk.webp"][i]} alt="" className="h-60 w-full object-contain md:h-80" />
+            <h3 className="mt-6 text-3xl md:text-4xl">{title}</h3>
+            <p className="mt-2 max-w-[36ch] text-lg leading-snug">{text}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+/** Scrolling pushes two phones together until the whale is whole. */
+function Join() {
+  const t = useText();
+  const [title, text] = t.how[2]!;
+  const ref = useMotion<HTMLElement>((root) => {
+    const tl = gsap.timeline({ scrollTrigger: { trigger: root, start: "top top", end: "+=130%", pin: true, scrub: 0.5 } });
+    tl.fromTo("[data-left]", { x: () => -innerWidth * 0.3, rotation: -14, y: 60 }, { x: 0, rotation: 0, y: 0, duration: 1, ease: "power2.inOut" }, 0)
+      .fromTo("[data-right]", { x: () => innerWidth * 0.3, rotation: 14, y: 60 }, { x: 0, rotation: 0, y: 0, duration: 1, ease: "power2.inOut" }, 0)
+      .fromTo("[data-ring]", { scale: 0, autoAlpha: 1 }, { scale: 1, autoAlpha: 0, duration: 0.4, ease: "power2.out" }, 0.97)
+      .from("[data-says]", { y: 30, autoAlpha: 0, stagger: 0.06, duration: 0.25, ease: "power2.out" }, 0.95)
+      .to("[data-both]", { scale: 1.05, duration: 0.12, yoyo: true, repeat: 1, ease: "power2.out" }, 0.98)
+      .to({}, { duration: 0.35 });
+    petals(root.querySelector<HTMLElement>("[data-burst]")!, 1, tl, 0.98, 12);
+    petals(root.querySelector<HTMLElement>("[data-burst]")!, -1, tl, 0.98, 12);
+  });
+  const phone = "relative h-[min(56svh,30rem)] w-[min(44vw,15rem)] overflow-hidden rounded-[2.2rem] border-8 border-ink";
+  return (
+    <section ref={ref} className="flex h-svh min-h-[36rem] flex-col items-center justify-center overflow-hidden px-6 text-center">
+      <div dir="ltr" data-both className="relative flex">
+        <span data-ring aria-hidden="true" className="invisible absolute top-1/2 left-1/2 -mt-72 -ml-72 size-[36rem] rounded-full border-[14px] border-azure" />
+        <div data-left className={`${phone} bg-coral`}><img src="/landing/whale-left.webp" alt="" className="absolute top-1/2 right-0 h-1/2 max-w-none -translate-y-1/2" /></div>
+        <div data-right className={`${phone} bg-azure`}><img src="/landing/whale-right.webp" alt="" className="absolute top-1/2 left-0 h-1/2 max-w-none -translate-y-1/2" /></div>
+        <span data-burst aria-hidden="true" className="absolute top-1/2 left-1/2 z-10" />
+      </div>
+      <h3 data-says className="mt-8 text-4xl md:text-5xl">{title}</h3>
+      <p data-says className="mt-2 max-w-[40ch] text-lg leading-snug">{text}</p>
+    </section>
+  );
+}
+
+function Swim() {
+  const ref = useMotion<HTMLDivElement>((root) => {
+    gsap.from("img", { xPercent: -75, rotation: 7, ease: "none", scrollTrigger: { trigger: root, start: "top bottom", end: "center 45%", scrub: 0.8 } });
+    gsap.to(root, { y: -14, rotation: -1.5, duration: 2, ease: "sine.inOut", yoyo: true, repeat: -1 });
+  });
+  return <div ref={ref} dir="ltr"><img src="/landing/whale.webp" alt="" className="mx-auto w-full max-w-3xl" /></div>;
 }

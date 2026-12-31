@@ -57,46 +57,22 @@
 [data-seat="A"] .seam { right: 0; mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 48'%3E%3Cpath d='M24 0H2Q26 24 2 48H24z'/%3E%3C/svg%3E"); }
 [data-seat="B"] .seam { left: 0; mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 48'%3E%3Cpath d='M0 0H2Q26 24 2 48H0z'/%3E%3C/svg%3E"); }
 
-/*
- * Moments both phones play together. --since is how long the server says this screen
- * has been up, so a phone that hears about it later starts further into the animation.
- */
-/* Doubled so it beats the shorthand in the classes below. */
-.sync.sync { animation-delay: calc(var(--at, 0s) - var(--since, 0ms)); animation-fill-mode: both; }
+.petal { position: absolute; width: 16px; height: 11px; border-radius: 100% 0 100% 0; visibility: hidden; }
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
-@keyframes clap { 0% { transform: translateX(calc(var(--out) * 90%)) rotate(calc(var(--out) * -14deg)); } 62% { transform: none; } 74% { transform: translateX(calc(var(--out) * 4%)); } 100% { transform: none; } }
-@keyframes ripple { 0% { transform: scale(0); opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
-@keyframes flood { from { clip-path: circle(0 at var(--seam-x) 260px); } to { clip-path: circle(150vmax at var(--seam-x) 260px); } }
-@keyframes join { from { transform: translateX(calc(var(--out) * 60%)); opacity: 0; } }
-@keyframes fly { from { transform: translate(-50%, 6vh) translateX(-900px) rotate(4deg); } 50% { transform: translate(-50%, -3vh) rotate(-3deg); } to { transform: translate(-50%, -10vh) translateX(900px) rotate(-6deg); } }
-@keyframes vanish { to { opacity: 0; visibility: hidden; } }
-@keyframes bob { 50% { transform: translateY(-8px); } }
-.rise { animation: rise 0.4s; }
-.clap { animation: clap 0.6s cubic-bezier(0.5, 0, 0.3, 1); }
-.ripple { animation: ripple 0.8s ease-out; }
-.flood { animation: flood 0.6s ease-out; }
-.join { animation: join 0.6s cubic-bezier(0.22, 0.82, 0.25, 1); }
-.fly { animation: fly 5s cubic-bezier(0.4, 0.2, 0.6, 0.8); }
-.vanish { animation: vanish 0.6s; }
-.bob { animation: bob 3.2s ease-in-out infinite; }
-[data-seat="A"] { --seam-x: 100%; }
-[data-seat="B"] { --seam-x: 0%; }
+.rise { animation: rise 0.3s both; }
 
 /* Hero: the two friends slide in from their own side. Coordinates come from design/FRONTEND.md. */
-.stage { position: absolute; bottom: 0; left: 50%; translate: -50% 0; width: max(100%, calc(var(--hero-h) * 0.4986)); aspect-ratio: 1080 / 2166; --hero-h: 100%; }
+.stage { position: absolute; bottom: 0; left: 50%; translate: -50% 0; width: 100%; aspect-ratio: 1080 / 2710; }
 .friend { position: absolute; }
+.table { display: none; }
 .friend-a { left: -20.37%; width: 70.37%; bottom: 0; }
 .friend-b { left: 50%; width: 70.37%; bottom: 0; }
 @media (min-width: 768px) {
   .stage { width: 100%; aspect-ratio: 2400 / 1758; }
+  .table { display: block; position: absolute; left: 37.83%; width: 24.34%; top: 91.13%; }
   .friend-a { left: 0; width: 37.92%; }
   .friend-b { left: 62.08%; width: 37.92%; bottom: -0.9%; }
 }
-@keyframes from-left { from { transform: translateX(-70%); } }
-@keyframes from-right { from { transform: translateX(70%); } }
-.friend-a { animation: from-left 0.9s 0.1s cubic-bezier(0.22, 0.82, 0.25, 1) both; }
-.friend-b { animation: from-right 0.9s 0.1s cubic-bezier(0.22, 0.82, 0.25, 1) both; }
-
 dialog::backdrop { background: #101f43b8; }
 dialog[open] { animation: rise 0.25s; }
 

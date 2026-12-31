@@ -2,6 +2,8 @@
 
 HALF splits your own lecture notes across two phones, so the lesson only works when you sit down together.
 
+**Play it:** https://half-sooty.vercel.app
+
 Built for Cosmo Hacks, College+ division. **Status:** two phones can play a full session with three ready-made questions. Questions from your own notes still come from a separate command-line prototype.
 
 ## Play it on two phones

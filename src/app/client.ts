@@ -1,8 +1,11 @@
+import { RealtimeClient } from "@supabase/realtime-js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Lang } from "../lang.ts";
 import type { Action, View } from "../room/room.ts";
 
+/** Without live updates the phone asks often; with them, only to show it is still there. */
 const POLL_MS = 800;
+const POLL_LIVE_MS = 2500;
 const seatKey = (code: string) => `half:${code}`;
 
 export class ApiError extends Error {}
@@ -45,16 +48,30 @@ export function useRoom(code: string, lang: Lang): Live {
     }
   }, [code, lang]);
 
+  const live = useRef(false);
   useEffect(() => {
     let stop = false;
     let timer = 0;
     const loop = async () => {
       await run();
-      if (!stop) timer = window.setTimeout(loop, POLL_MS);
+      if (!stop) timer = window.setTimeout(loop, live.current ? POLL_LIVE_MS : POLL_MS);
     };
     void loop();
     return () => { stop = true; clearTimeout(timer); };
   }, [run]);
+
+  // The server only announces "something changed"; the phone then fetches its own view.
+  useEffect(() => {
+    let client: RealtimeClient | undefined;
+    let stop = false;
+    void (async () => {
+      const { url, key } = (await fetch("/api/live").then((r) => r.json()).catch(() => ({}))) as { url?: string; key?: string };
+      if (stop || !url || !key) return;
+      client = new RealtimeClient(`${url.replace(/^http/, "ws")}/realtime/v1`, { params: { apikey: key } });
+      client.channel(`room-${code}`).on("broadcast", { event: "change" }, () => void run()).subscribe((status) => { live.current = status === "SUBSCRIBED"; });
+    })();
+    return () => { stop = true; live.current = false; void client?.disconnect(); };
+  }, [code, run]);
 
   return { ...state, act: run };
 }

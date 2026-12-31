@@ -21,7 +21,15 @@ Open the *Network* address it prints on two phones on the same wifi. One starts 
 - **The clock only runs while both phones are connected.** Scanning the code again returns to the same question.
 - **The concept map is one drawing cut at the seam**, so its names are readable only with the phones side by side.
 
-Phones ask the server for changes every 0.8 seconds. Rooms live in the server's memory for now, so they are lost when it restarts.
+Locally, rooms live in the server's memory and phones ask for changes every 0.8 seconds. Online, rooms live in Supabase for a day, and Supabase Realtime tells the phones when to fetch.
+
+## Put it online (Vercel + Supabase)
+
+1. Run `supabase/schema.sql` in the Supabase SQL editor.
+2. Import this repository in Vercel. `vercel.json` sets the build.
+3. In Vercel, add `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and `SUPABASE_PUBLISHABLE_KEY` as environment variables, then deploy again.
+
+Secret keys stay on the server: never give one a name that starts with `VITE_`, because Vite copies those into the page. `.env` files are not committed, and the build stops if a secret ends up in a public file.
 
 ## Languages
 

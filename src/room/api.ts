@@ -2,6 +2,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import { isLang } from "../lang.ts";
 import { RoomError, act, createRoom, join, seatOf, tick, view, type Action, type Room } from "./room.ts";
 import { demoSession } from "./session.ts";
+import type { Live } from "./live.ts";
 import type { Store } from "./store.ts";
 
 // No vowels or look-alikes: codes stay easy to read aloud and never spell a word.
@@ -37,8 +38,9 @@ async function change<T>(store: Store, code: string, fn: (room: Room) => { save:
   throw new RoomError(503, "busy");
 }
 
-export async function handleApi(req: Request, store: Store, now: () => number = Date.now): Promise<Response> {
+export async function handleApi(req: Request, store: Store, now: () => number = Date.now, live?: Live): Promise<Response> {
   try {
+    if (new URL(req.url).pathname === "/api/live") return reply(200, live?.client ?? {});
     const [, code = "", verb = ""] = new URL(req.url).pathname.replace(/^\/api\//, "").toUpperCase().split("/");
     const body: any = req.method === "POST" ? await req.json().catch(() => null) : null;
     const token = req.headers.get("x-seat") ?? "";
@@ -60,11 +62,12 @@ export async function handleApi(req: Request, store: Store, now: () => number = 
         tick(r, now());
         return { save: true, result: join(r, cleanName(body?.name), mine, now(), lang) };
       });
+      await live?.ping(code);
       return reply(200, { code, token: mine });
     }
     if ((req.method === "GET" && !verb) || (req.method === "POST" && verb === "ACT")) {
       const action = req.method === "POST" ? parseAction(body) : null;
-      const v = await change(store, code, (r) => {
+      const { v, moved } = await change(store, code, (r) => {
         const seat = seatOf(r, token);
         const t = now();
         const phase = r.phase;
@@ -74,8 +77,9 @@ export async function handleApi(req: Request, store: Store, now: () => number = 
         me.lang = lang;
         if (action || stale) me.seenAt = t;
         if (action) act(r, seat, action);
-        return { save: !!action || stale || r.phase !== phase, result: view(r, seat, t, lang) };
+        return { save: !!action || stale || r.phase !== phase, result: { v: view(r, seat, t, lang), moved: !!action || r.phase !== phase } };
       });
+      if (moved) await live?.ping(code);
       return reply(200, v);
     }
     throw new RoomError(404, "not_found");

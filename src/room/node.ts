@@ -7,11 +7,12 @@ const MAX_BODY = 20_000;
 
 /** The API as a plain Node handler, used by the local server and by Vercel. */
 export function nodeHandler(env: NodeJS.ProcessEnv = process.env) {
-  const { SUPABASE_URL: url, SUPABASE_SECRET_KEY: secret, SUPABASE_PUBLISHABLE_KEY: publishable } = env;
+  const { SUPABASE_URL: url, SUPABASE_PUBLISHABLE_KEY: key, HALF_DB_TOKEN: token } = env;
+  const ready = url && key && token;
   // Serverless copies do not share memory, so two phones would land in different rooms.
-  if (env.VERCEL && !(url && secret)) return (_: IncomingMessage, res: ServerResponse) => void res.writeHead(500, { "content-type": "application/json" }).end('{"error":"SUPABASE_URL and SUPABASE_SECRET_KEY are not set"}');
-  const store: Store = url && secret ? new SupabaseStore(url, secret) : new MemoryStore();
-  const live = url && secret && publishable ? supabaseLive(url, secret, publishable) : undefined;
+  if (env.VERCEL && !ready) return (_: IncomingMessage, res: ServerResponse) => void res.writeHead(500, { "content-type": "application/json" }).end('{"error":"database is not configured"}');
+  const store: Store = ready ? new SupabaseStore(url, key, token) : new MemoryStore();
+  const live = ready ? supabaseLive(url, key) : undefined;
   return async (req: IncomingMessage, res: ServerResponse) => {
     const chunks: Buffer[] = [];
     let size = 0;

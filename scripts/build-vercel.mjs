@@ -9,7 +9,7 @@ await build();
 cpSync("dist", `${out}/static`, { recursive: true });
 
 // Everything in static is public. Stop the deploy if a secret, or anything shaped like one, got in.
-const secrets = Object.entries(process.env).filter(([k, v]) => /^(GROQ|CLOUDFLARE|SUPABASE_SECRET).*(KEY|TOKEN)$/.test(k) && v && v.length > 10).map(([, v]) => v);
+const secrets = Object.entries(process.env).filter(([k, v]) => /^(GROQ|CLOUDFLARE|HALF).*(KEY|TOKEN)$/.test(k) && v && v.length > 10).map(([, v]) => v);
 for (const f of readdirSync(`${out}/static`, { recursive: true, withFileTypes: true })) {
   if (!f.isFile() || !/\.(js|css|html|map|json|svg)$/.test(f.name)) continue;
   const text = readFileSync(`${f.parentPath}/${f.name}`, "utf8");

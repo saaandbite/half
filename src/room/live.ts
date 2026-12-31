@@ -5,7 +5,7 @@ export interface Live {
   ping(code: string): Promise<void>;
 }
 
-export function supabaseLive(url: string, secretKey: string, publishableKey: string): Live {
+export function supabaseLive(url: string, publishableKey: string): Live {
   const base = url.replace(/\/+$/, "");
   return {
     client: { url: base, key: publishableKey },
@@ -13,7 +13,7 @@ export function supabaseLive(url: string, secretKey: string, publishableKey: str
       try {
         const res = await fetch(`${base}/realtime/v1/api/broadcast`, {
           method: "POST",
-          headers: { apikey: secretKey, "content-type": "application/json" },
+          headers: { apikey: publishableKey, "content-type": "application/json" },
           body: JSON.stringify({ messages: [{ topic: `room-${code}`, event: "change", payload: {}, private: false }] }),
           signal: AbortSignal.timeout(1500),
         });

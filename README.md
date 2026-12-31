@@ -25,9 +25,11 @@ Locally, rooms live in the server's memory and phones ask for changes every 0.8 
 
 ## Put it online (Vercel + Supabase)
 
-1. Run `supabase/schema.sql` in the Supabase SQL editor.
+1. Run `supabase/schema.sql` in the Supabase SQL editor, then store the SHA-256 of a long random token as the file describes.
 2. Import this repository in Vercel. `vercel.json` sets the build.
-3. In Vercel, add `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and `SUPABASE_PUBLISHABLE_KEY` as environment variables, then deploy again.
+3. In Vercel, add `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `HALF_DB_TOKEN` (the token itself), then deploy again.
+
+HALF never holds the Supabase secret key. Its token opens only its own rooms, so it can share a project with another app.
 
 Secret keys stay on the server: never give one a name that starts with `VITE_`, because Vite copies those into the page. `.env` files are not committed, and the build stops if a secret ends up in a public file.
 

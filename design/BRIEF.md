@@ -35,7 +35,35 @@ Lihat `design/current/`. Alurnya jalan, tetapi hampir semuanya cuma teks di atas
 
 **Hindari:** gradasi ungu-biru, robot, otak bercahaya, topi wisuda, bohlam, kepingan puzzle, hati yang terbelah, karakter 3D plastik, dan orang korporat berlengan panjang. HALF untuk sahabat juga, jadi jangan dibuat seperti aplikasi kencan.
 
-## 4. Tahap 1: tiga arah, lalu BERHENTI
+## 4. Identitas merek
+
+Ini bagian terpenting dari brief. Aset yang cantik tetapi bisa dipakai aplikasi lain dianggap gagal.
+
+**Satu gagasan:** *separuh itu sengaja.* HALF tidak pernah tampil lengkap sendirian. Setiap hal yang dibuat merek ini punya pasangan, dan baru utuh saat bertemu.
+
+**Satu tanda khas:** garis temu. Bentuknya harus begitu khas sampai orang mengenali HALF **tanpa logo dan tanpa nama**. Tentukan bagaimana garis itu terlihat (lurus, bergerigi, meleset, bertumpuk, atau lainnya), lalu pakai aturan yang sama di logo, ilustrasi, ikon, dan tata letak.
+
+**Kepribadian:** teman yang pintar dan usil. Hangat, percaya diri, suka menantang. Bukan guru, bukan motivator, bukan maskot yang manja.
+
+**Suara:** kalimat pendek, langsung, mengajak dua orang sekaligus. "Duduk berhadapan. Jangan tunjukkan layarmu." Bukan "Tingkatkan pengalaman belajarmu".
+
+**Sistem yang harus ditetapkan, bukan cuma logonya:**
+
+- **Logo:** gagasannya bisa dijelaskan dalam satu kalimat, dan paruhnya sendirian tetap menarik.
+- **Warna:** dua warna sisi, satu warna gelap, satu warna latar, dan warna atau efek yang muncul **hanya saat kedua sisi bertemu**.
+- **Huruf:** satu keluarga huruf untuk judul, berlisensi terbuka (SIL OFL) dan tersedia di Google Fonts. Sebutkan pasangannya untuk Mandarin dan Arab.
+- **Ilustrasi:** aturan garis, bentuk, tekstur, dan cara menggambar orang, cukup jelas untuk diikuti orang lain.
+- **Gerak:** satu kalimat tentang bagaimana dua sisi bertemu. Kode yang akan menganimasikannya.
+
+**Lima uji merek.** Tiap arah harus lolos semuanya:
+
+1. **Tutup logonya.** Apakah masih terasa HALF?
+2. **Ganti namanya.** Kalau cocok juga untuk aplikasi kuis lain, ulangi.
+3. **Kecilkan jadi 16 px, lalu cetak hitam putih.** Apakah gagasannya masih terbaca?
+4. **Perlihatkan separuhnya saja.** Apakah orang ingin melihat sisanya?
+5. **Taruh di sebelah Kahoot, Quizlet, dan Duolingo.** Apakah jelas berbeda?
+
+## 5. Tahap 1: tiga arah, lalu BERHENTI
 
 Buat tiga arah yang **benar-benar berbeda** teknik dan suasananya, bukan tiga variasi warna. Untuk tiap arah, satu papan 2400 × 1600 berisi:
 
@@ -43,12 +71,15 @@ Buat tiga arah yang **benar-benar berbeda** teknik dan suasananya, bukan tiga va
 - dua warna sisi, warna gelap, dan warna latar, dengan kode hex
 - satu cuplikan adegan hero
 - satu contoh gambar yang terbelah di garis temu
+- merek saat dipakai: ikon aplikasi, satu layar HP kiri dan kanan, dan satu benda nyata (stiker laptop atau tatakan gelas)
 
-Simpan sebagai `design/directions/a.png`, `b.png`, `c.png`. Tulis `design/directions/README.md`: dua kalimat per arah dan satu rekomendasi dengan alasannya.
+Simpan sebagai `design/directions/a.png`, `b.png`, `c.png`. Tulis `design/directions/README.md`: gagasan tiap arah dalam satu kalimat, hasil lima uji merek dengan jujur termasuk yang lemah, dan satu rekomendasi dengan alasannya.
 
 **Berhenti di sini dan tunggu pilihan. Jangan lanjut ke tahap 2 sebelum ada jawaban.**
 
-## 5. Tahap 2: aset final
+## 6. Tahap 2: aset final
+
+Mulai dengan `design/BRAND.md`, pedoman merek paling panjang dua halaman: gagasan, garis temu, warna dengan kode hex dan rasio kontrasnya, huruf, aturan ilustrasi, ruang kosong dan ukuran terkecil logo, serta tiga contoh benar dan tiga contoh salah. Semua aset sesudahnya harus mengikuti dokumen itu.
 
 Pakai satu arah yang dipilih untuk semuanya, supaya semua gambar terlihat dibuat oleh tangan yang sama. Kerjakan menurut prioritas, karena P1 saja sudah harus bisa dipakai.
 
@@ -111,7 +142,7 @@ Semuanya transparan. Lebar tampil sekitar 340 px, jadi bentuknya harus sederhana
 | `og.png` | 1200 × 630 | Boleh berisi teks: logo dan "Half the notes each, the whole lesson together." |
 | `devpost-thumbnail.png` | 1500 × 1000 | Rasio 3:2, di bawah 5 MB. Harus jelas saat dikecilkan jadi 300 px |
 
-## 6. Aturan untuk semua gambar
+## 7. Aturan untuk semua gambar
 
 - **Tanpa teks di dalam gambar**, kecuali logo dan `og.png`. Situs ini berbahasa Inggris, Indonesia, Mandarin, dan Arab. Catatan kuliah digambar sebagai garis dan bentuk, bukan huruf palsu.
 - **Kiri tetap kiri.** Gambar tidak akan dibalik untuk bahasa Arab, karena kiri dan kanan berarti posisi HP.
@@ -122,7 +153,7 @@ Semuanya transparan. Lebar tampil sekitar 340 px, jadi bentuknya harus sederhana
 - Kalau alat gambar tidak bisa menghasilkan ukuran persisnya, buat lebih besar lalu potong dan kecilkan. Jangan memperbesar gambar kecil.
 - Untuk aset transparan, **periksa saluran alfanya**: sudut gambar harus benar-benar bernilai alfa 0. Latar putih atau pola kotak-kotak bukan transparansi.
 
-## 7. Batas kerja
+## 8. Batas kerja
 
 - Bekerja di branch `assets`. Jangan menyentuh `main`, `src/`, `test/`, `package.json`, atau `public/icon.svg`.
 - Hanya menulis ke `design/`, `public/brand/`, `public/landing/`, dan `public/art/`.
@@ -130,8 +161,9 @@ Semuanya transparan. Lebar tampil sekitar 340 px, jadi bentuknya harus sederhana
 - Kalau alat gambar tidak tersedia, **berhenti dan katakan**. Jangan menggantinya dengan ilustrasi SVG seadanya.
 - Catat tiap gambar di `design/ASSET_LOG.md`: nama file, alat atau model, dan prompt akhirnya. Lomba mewajibkan pemakaian AI dijelaskan.
 
-## 8. Dianggap selesai kalau
+## 9. Dianggap selesai kalau
 
+- [ ] `design/BRAND.md` ada, dan kelima uji merek lolos pada aset final, bukan hanya di papan arah.
 - [ ] Semua file P1 ada, dengan nama dan ukuran persis seperti tabel.
 - [ ] `mark.svg` masih dikenali di 16 px, di atas terang dan gelap.
 - [ ] `mark-left.svg` dan `mark-right.svg` yang ditumpuk sama dengan `mark.svg`.

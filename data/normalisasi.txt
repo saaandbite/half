@@ -1,0 +1,15 @@
+Normalisasi Basis Data
+
+Normalisasi adalah proses menyusun kolom dan tabel agar data tidak berulang dan tidak terjadi anomali saat data ditambah, diubah, atau dihapus. Anomali penghapusan terjadi ketika menghapus satu baris ikut menghilangkan fakta lain yang masih dibutuhkan.
+
+Bentuk normal pertama (1NF) mensyaratkan setiap sel berisi satu nilai dan setiap baris dapat dikenali lewat kunci utama. Kolom yang berisi daftar nilai harus dipecah menjadi baris terpisah.
+
+Bentuk normal kedua (2NF) mensyaratkan tabel sudah 1NF dan setiap kolom bukan kunci bergantung penuh pada seluruh kunci utama. Ketergantungan parsial terjadi ketika sebuah kolom hanya bergantung pada sebagian dari kunci gabungan. Kolom seperti itu dipindahkan ke tabel baru bersama bagian kunci yang menentukannya. Tabel yang kunci utamanya hanya satu kolom dan sudah 1NF otomatis memenuhi 2NF.
+
+Bentuk normal ketiga (3NF) mensyaratkan tabel sudah 2NF dan tidak ada ketergantungan transitif. Ketergantungan transitif terjadi ketika kolom bukan kunci bergantung pada kolom bukan kunci lain. Kolom tersebut dipindahkan ke tabel baru dengan kolom penentunya sebagai kunci utama.
+
+Ketergantungan fungsional ditentukan oleh aturan bisnis, bukan oleh nama kolom. Jika harga dicatat pada saat transaksi, harga bergantung pada transaksi dan barang, bukan pada barang saja.
+
+Jumlah baris pada tabel hasil pemecahan sama dengan banyaknya nilai kunci yang berbeda. Pengulangan data dihitung dengan mengurangkan banyaknya nilai yang berbeda dari banyaknya baris yang menyimpan nilai itu. Normalisasi mengurangi pengulangan, tetapi menambah jumlah JOIN saat data dibaca.
+
+Denormalisasi adalah penggabungan kembali tabel secara sengaja untuk mempercepat pembacaan. Cara ini dipilih ketika data jauh lebih sering dibaca daripada diubah, dengan risiko data menjadi tidak konsisten.

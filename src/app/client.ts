@@ -30,6 +30,42 @@ export async function enter(name: string, lang: Lang, code?: string, as = frame)
 
 export interface Live { view: View | null; receivedAt: number; offline: boolean; lost: string | null; act: (a: Action) => void }
 
+const jobKey = (code: string) => `half:${code}:job`;
+
+/** Whether this server can write questions from notes. */
+export const canUseNotes = () => fetch("/api/live").then((r) => r.json()).then((d) => d.notes === true, () => false);
+
+export async function enterWithNotes(name: string, lang: Lang, text: string, topic: string): Promise<string> {
+  const res = await fetch("/api/make", { method: "POST", headers: { "x-lang": lang }, body: JSON.stringify({ name, text, topic }), signal: AbortSignal.timeout(20_000) });
+  const d = await res.json().catch(() => ({ error: "server" }));
+  if (!res.ok) throw new ApiError(d.error);
+  localStorage.setItem(seatKey(d.code), d.token);
+  localStorage.setItem(jobKey(d.code), d.job);
+  return d.code;
+}
+
+/** The phone that brought the notes drives the work, one AI call at a time, until the questions are ready. */
+export function useMaking(code: string, active: boolean) {
+  useEffect(() => {
+    const job = localStorage.getItem(jobKey(code));
+    if (!active || !job) return;
+    let stop = false;
+    void (async () => {
+      while (!stop) {
+        let wait = 5;
+        try {
+          const res = await fetch(`/api/make/${job}/step`, { method: "POST", headers: { "x-seat": savedSeat(code) ?? "" } });
+          const d = await res.json();
+          if (d.done || res.status === 403 || res.status === 404) return localStorage.removeItem(jobKey(code));
+          if (res.ok) wait = d.wait;
+        } catch { /* offline: try again shortly */ }
+        await new Promise((r) => setTimeout(r, wait * 1000 + 200));
+      }
+    })();
+    return () => { stop = true; };
+  }, [code, active]);
+}
+
 /** Keeps the phone in step with the room. Answers older than the newest one shown are ignored. */
 export function useRoom(code: string, lang: Lang): Live {
   const [state, setState] = useState<Omit<Live, "act">>({ view: null, receivedAt: 0, offline: false, lost: null });

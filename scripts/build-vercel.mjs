@@ -25,7 +25,7 @@ await build({
 mkdirSync(fn, { recursive: true });
 const json = (path, value) => writeFileSync(path, JSON.stringify(value, null, 2));
 // Singapore, next to the database.
-json(`${fn}/.vc-config.json`, { runtime: "nodejs22.x", handler: "index.mjs", launcherType: "Nodejs", shouldAddHelpers: false, maxDuration: 15, regions: ["sin1"] });
+json(`${fn}/.vc-config.json`, { runtime: "nodejs22.x", handler: "index.mjs", launcherType: "Nodejs", shouldAddHelpers: false, maxDuration: 60, regions: ["sin1"] });
 json(`${out}/config.json`, {
   version: 3,
   routes: [

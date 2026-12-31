@@ -4,7 +4,7 @@ HALF splits your own lecture notes across two phones, so the lesson only works w
 
 **Play it:** https://half-sooty.vercel.app
 
-Built for Cosmo Hacks, College+ division. **Status:** two phones can play a full session with three ready-made questions. Questions from your own notes still come from a separate command-line prototype.
+Built for Cosmo Hacks, College+ division. **Status:** two phones can play a full session with three ready-made questions or with questions made from your own notes.
 
 ## Play it on two phones
 
@@ -30,7 +30,7 @@ Locally, rooms live in the server's memory and phones ask for changes every 0.8 
 
 1. Run `supabase/schema.sql` in the Supabase SQL editor, then store the SHA-256 of a long random token as the file describes.
 2. Import this repository in Vercel. `vercel.json` sets the build.
-3. In Vercel, add `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `HALF_DB_TOKEN` (the token itself), then deploy again.
+3. In Vercel, add `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `HALF_DB_TOKEN` (the token itself). Add `GROQ_API_KEY` to turn on questions from notes. Then deploy again.
 
 HALF never holds the Supabase secret key. Its token opens only its own rooms, so it can share a project with another app.
 
@@ -40,17 +40,18 @@ Secret keys stay on the server: never give one a name that starts with `VITE_`, 
 
 English, Indonesian, Chinese and Arabic (right to left), for the interface and the ready-made questions. Each phone picks its own; answers are exchanged as language-neutral values, so two people can play in different languages. `npm run half -- demo --lang en` runs the one-sided test on a translation. All four passed (31 Dec 2026); the Arabic 2NF question needed one card reworded first. No native speaker has reviewed the Chinese or Arabic yet.
 
-## How the question pipeline works
+## How questions are made from notes
 
-1. **Read** a text file or PDF in plain code, drop repeated headers and page numbers, and keep only the passages closest to the topic.
-2. **Write** questions with an open model (gpt-oss-120b). Each has a shared prompt, two cards, a key, and at least one *twist*: a fact that makes the memorised answer wrong.
-3. **Check** the structure in plain code, before spending tokens on testing.
-4. **One-sided test.** The model plays a strong student who may guess, three times each with card A, card B and both cards. A set counts as right only when complete. A question passes only if both cards always give the full answer and no single card ever gets more than half of it.
-5. **Repair** rejected questions, given the draft, the reason and the tester's answer, at most three times, then drop them.
+1. **Read on the phone.** PDF text comes from pdf.js; photos and scanned slides are read by Tesseract in the browser, one page at a time. The file itself is never uploaded.
+2. **Pick.** Plain code drops repeated headers and page numbers and keeps the passages closest to the topic.
+3. **Write.** One model (Qwen 3.8 27B) fills in a frame. For sorting questions it describes items, each on exactly one card, with an unusual one on each side. For questions with numbers it gives formulas.
+4. **Build and check in code.** Code makes the cards and works out the key, then checks that every number comes from a card and that both cards are needed. Broken drafts stop here at no cost.
+5. **Break.** Other models (gpt-oss-120b, then 20b) act as strong students. Three runs with both cards must agree, and if they agree on something other than the written key, theirs becomes the key. Then each card is tried alone three times. More than half right with one card and the question is out.
+6. **Repair.** A rejected draft goes back with the reason, at most three times.
 
-`src/calibration.ts` holds seven hand-written questions with a known verdict, used to check the test itself. The test agrees with all seven (31 Dec 2026, gpt-oss-120b on Groq, checked over several runs).
+The work takes minutes but a web request only seconds, so a job records every AI answer and each request replays the record and adds one call (`src/room/make.ts`). The notes and the record are deleted when the questions are ready. Each address can make five sets a day.
 
-**Known gap:** no generated question has passed the full test yet. Common causes are a wrong key, facts leaking into the prompt, and rules that contradict each other.
+`src/calibration.ts` holds seven hand-written questions with a known verdict, used to check the test itself.
 
 ## Run it
 
@@ -68,4 +69,4 @@ Results of every run are written to `logs/`. Tests use a fake model and need no 
 
 ## Use of AI
 
-The code was written with Claude Code (Anthropic), directed by the author. The brand and artwork were made with Codex and OpenAI ImageGen; `design/ASSET_LOG.md` lists the prompts and `design/BRIEF.md` is what was asked for. The app calls gpt-oss-120b to write and test questions. No code from before the hackathon is included.
+The code was written with Claude Code (Anthropic), directed by the author. The brand and artwork were made with Codex and OpenAI ImageGen; `design/ASSET_LOG.md` lists the prompts and `design/BRIEF.md` is what was asked for. The app calls Qwen 3.8 27B and gpt-oss through Groq to write and test questions. No code from before the hackathon is included.

@@ -4,7 +4,7 @@ import type { Fact } from "../pipeline/types.ts";
 import type { Seat, View } from "../room/room.ts";
 import { AnswerList, PartInput, isComplete, toDraft, type Draft } from "./Answer.tsx";
 import { Picture, keepPicture } from "./Picture.tsx";
-import { frame, useAwake, useRoom, type Live } from "./client.ts";
+import { frame, useAwake, useMaking, useRoom, type Live } from "./client.ts";
 import { gsap, inStep, lively, petals, useMotion } from "./motion.ts";
 import { LangContext, useText } from "./i18n.ts";
 
@@ -17,6 +17,7 @@ export function Game({ code, onLost, onLeave }: { code: string; onLost: (why: st
   const { view: v, lost } = live;
   const t = useText();
   useAwake();
+  useMaking(code, !!v?.making && !v.making.failed);
   useEffect(() => { if (lost) onLost(lost); }, [lost]);
   useEffect(() => { window.scrollTo(0, 0); }, [v?.phase, v?.index]);
   // On the "both phones here" page, the page around us reacts to the final screens.
@@ -71,6 +72,7 @@ function Lobby({ v, live, t, onLeave }: ScreenProps) {
       <main className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-5 bg-mine p-6 shadow-[0_0_0_100vmax_var(--mine)]">
         <h1 className="text-4xl">{t.scan}</h1>
         <Invite code={v.code} t={t} />
+        {v.making && <Making v={v} live={live} t={t} />}
         <button onClick={onLeave} className="min-h-11 self-center px-4 font-semibold underline underline-offset-4">{t.cancel}</button>
       </main>
     );
@@ -95,9 +97,38 @@ function Table({ v, live, t, partner }: { v: View; live: Live; t: T; partner: st
       </div>
       {/* Each friend sits on their own side and looks across the seam. */}
       <img data-friend src={left ? "/art/lobby-left.webp" : "/art/lobby-right.webp"} alt="" className={`mt-3 min-h-0 w-full flex-1 object-contain ${left ? "pr-5 object-right-bottom" : "pl-5 object-left-bottom"}`} />
-      <div className="relative border-t-3 border-ink bg-sheet px-6 pt-2 pb-6"><ReadyButton v={v} live={live} t={t} label={t.ready} className="btn-ink" /></div>
+      <div className="relative border-t-3 border-ink bg-sheet px-6 pt-2 pb-6">{v.making ? <div className="pt-4"><Making v={v} live={live} t={t} /></div> : <ReadyButton v={v} live={live} t={t} label={t.ready} className="btn-ink" />}</div>
       <Seam />
     </main>
+  );
+}
+
+/** How far the questions from someone's notes are, on both phones. */
+function Making({ v, live, t }: { v: View; live: Live; t: T }) {
+  const { passed, total, failed, stage, part } = v.making!;
+  const mine = v.seat === "A";
+  const ref = useMotion<HTMLDivElement>(() => {
+    if (failed) return;
+    // The two halves of the mark keep reaching for each other while the AI works.
+    gsap.timeline({ repeat: -1, repeatDelay: 0.35 }).fromTo("[data-l]", { x: -9 }, { x: 0, duration: 0.7, ease: "back.out(3)" }).fromTo("[data-r]", { x: 9 }, { x: 0, duration: 0.7, ease: "back.out(3)" }, 0).to("[data-l]", { x: -9, duration: 0.5, ease: "power2.inOut" }, "+=0.4").to("[data-r]", { x: 9, duration: 0.5, ease: "power2.inOut" }, "<");
+  }, [!!failed]);
+  if (failed)
+    return (
+      <div role="alert" className="rounded-3xl border-3 border-ink bg-sheet p-5">
+        <p className="mb-4 leading-snug font-semibold">{failed === "quota" ? t.failQuota : failed === "none" ? t.failNone : t.failError}</p>
+        <button onClick={() => live.act({ type: "demo" })} className={`${wide} btn-ink`}>{t.useReady}</button>
+      </div>
+    );
+  return (
+    <div ref={ref} role="status" className="flex items-center gap-4 rounded-3xl border-3 border-ink bg-sheet p-4">
+      <span dir="ltr" aria-hidden="true" className="relative block size-14 shrink-0"><img data-l src="/brand/mark-left.svg" alt="" className="absolute inset-0" /><img data-r src="/brand/mark-right.svg" alt="" className="absolute inset-0" /></span>
+      <div className="min-w-0 grow">
+        {mine && <p className="font-title text-xl leading-tight font-semibold">{t.making}</p>}
+        <div aria-hidden="true" className="my-2 h-4 overflow-hidden rounded-full border-2 border-ink bg-[linear-gradient(90deg,var(--color-coral)_50%,var(--color-azure)_50%)]"><div className="ms-auto h-full bg-sheet transition-[width] duration-1000 ease-out" style={{ width: `${100 - part * 100}%` }} /></div>
+        <p className="text-sm font-semibold">{t.stages[stage]}{passed ? `. ${t.madeCount(passed, total)}` : ""}</p>
+        <p className="mt-1 text-sm leading-snug">{mine ? t.makingText : t.makingFriend(nameOf(v, "A", t))}</p>
+      </div>
+    </div>
   );
 }
 

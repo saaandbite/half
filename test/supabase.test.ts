@@ -50,5 +50,5 @@ test("phones are pinged on joins and actions, not on polling, and the ping holds
   assert.equal(pings.length, 1);
   await call("POST", `rooms/${a.code}/act`, a.token, { type: "ready", phase: "lobby", index: 0 });
   assert.deepEqual(pings[1], { topic: `room-${a.code}`, event: "change", payload: {}, private: false });
-  assert.deepEqual(await call("GET", "live"), { url: base, key: "public" });
+  assert.deepEqual(await call("GET", "live"), { url: base, key: "public", notes: false });
 });

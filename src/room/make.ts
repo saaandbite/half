@@ -12,7 +12,7 @@ export const MAX_TEXT = 60_000;
 /** Enough for three questions with several rewrites; stops a hopeless text from burning the day's quota. */
 const MAX_CALLS = 45;
 
-type Entry = { ok: unknown } | { tooLarge: true };
+type Entry = ({ ok: unknown } | { tooLarge: true }) & { purpose: string };
 
 /** Writing questions takes minutes, a web request seconds. The job records every AI answer and continues from there. */
 export interface Job extends Row {
@@ -43,10 +43,10 @@ class Replay implements Llm {
       if (this.called || this.log.length >= MAX_CALLS) throw new Pause();
       this.called = true;
       try {
-        entry = { ok: await (req.purpose.startsWith("test") ? this.models.tester : this.models.writer).json(req) };
+        entry = { purpose: req.purpose, ok: await (req.purpose.startsWith("test") ? this.models.tester : this.models.writer).json(req) };
       } catch (e) {
         if (!(e instanceof TooLargeError)) throw e;
-        entry = { tooLarge: true };
+        entry = { purpose: req.purpose, tooLarge: true };
       }
       this.log.push(entry);
     }
@@ -71,9 +71,18 @@ export async function step(job: Job, models: { writer: Llm; tester: Llm }): Prom
   } catch (e) {
     if (e instanceof Pause) return { questions: inOrder(accepted), done: job.log.length >= MAX_CALLS, wait: 0 };
     if (e instanceof QuotaError && e.retryAfter <= 90) return { questions: inOrder(accepted), done: false, wait: Math.ceil(e.retryAfter) + 1 };
+    // Out of quota for today: play with what passed rather than lose it.
+    if (accepted.size) return { questions: inOrder(accepted), done: true, wait: 0 };
     throw e;
   }
 }
+/** Three drafts and nine test calls if all goes well; rewrites slow the bar down instead of overshooting. */
+export const progress = (log: Entry[]): number => 1 - 0.86 ** log.length;
+export const stage = (log: Entry[]): "write" | "both" | "one" => {
+  const last = log.at(-1)?.purpose ?? "";
+  return last === "test AB" ? "both" : last.startsWith("test") ? "one" : "write";
+};
+
 const inOrder = (m: Map<number, Question>) => [...m.entries()].sort((a, b) => a[0] - b[0]).map(([, q]) => q);
 
 export const prepare = (text: string, topic: string): string => selectPassages(cleanPages(text.slice(0, MAX_TEXT).split("\f")), topic || text.slice(0, 200), 5000);

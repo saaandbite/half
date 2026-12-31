@@ -1,7 +1,7 @@
 import type { Fact, Part, PartAnswer } from "../pipeline/types.ts";
 import { isCorrect } from "../pipeline/score.ts";
 import type { Lang } from "../lang.ts";
-import { localize, type Concept, type Session } from "./session.ts";
+import { demoSession, localize, type Concept, type Session } from "./session.ts";
 
 export type Seat = "A" | "B";
 export type Phase = "lobby" | "question" | "reveal" | "merge" | "summary";
@@ -12,7 +12,15 @@ export const OFFLINE_MS = 6_000;
 const HELP_IDLE_MS = [90_000, 135_000];
 const HELP_WRONG = [2, 3];
 
-export interface Making { passed: number; total: number; failed: string | null }
+export interface Making {
+  passed: number;
+  total: number;
+  failed: string | null;
+  /** What the AI does now: writing, or trying to solve with both cards or with one. */
+  stage: "write" | "both" | "one";
+  /** Roughly how far, 0 to 1. */
+  part: number;
+}
 
 interface Player { name: string; token: string; seenAt: number; lang: Lang }
 interface Proposal { id: number; by: Seat; answers: PartAnswer[] }
@@ -45,7 +53,9 @@ export interface Room {
 export type Action =
   | { type: "ready"; phase: Phase; index: number }
   | { type: "propose"; index: number; answers: PartAnswer[] }
-  | { type: "agree"; proposal: number };
+  | { type: "agree"; proposal: number }
+  /** Gives up on the notes and plays the ready-made questions. */
+  | { type: "demo" };
 
 export class RoomError extends Error {
   readonly status: number;
@@ -106,6 +116,10 @@ export function tick(r: Room, now: number) {
 }
 
 export function act(r: Room, seat: Seat, action: Action) {
+  if (action.type === "demo") {
+    if (r.phase === "lobby" && r.making?.failed) Object.assign(r, { session: demoSession, making: null });
+    return;
+  }
   // A tap that arrives after the room moved on is dropped, not applied to the next screen.
   if (action.type === "ready") {
     if (action.phase !== r.phase || action.index !== r.index || r.phase === "question" || r.phase === "summary") return;

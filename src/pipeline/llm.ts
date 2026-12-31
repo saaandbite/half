@@ -65,7 +65,7 @@ export class ChatLlm implements Llm {
             // Only the gpt-oss models take effort levels and strict schemas.
             ...(gptOss ? { reasoning_effort: this.config.effort ?? req.effort } : { reasoning_format: "parsed" }),
             // The others do not think first, so they need far less room.
-            max_completion_tokens: gptOss ? req.maxTokens : Math.min(req.maxTokens, 1800),
+            max_completion_tokens: gptOss ? req.maxTokens : Math.min(req.maxTokens, 1200),
             response_format: gptOss ? { type: "json_schema", json_schema: { name: req.schemaName, strict: true, schema: req.schema } } : { type: "json_object" },
           }),
         });

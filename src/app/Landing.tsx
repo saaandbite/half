@@ -1,12 +1,15 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Lang } from "../lang.ts";
 import { LangPicker, StartSheet } from "./Home.tsx";
+import { canUseNotes } from "./client.ts";
 import { useText } from "./i18n.ts";
 import { gsap, petals, useMotion } from "./motion.ts";
 
 export function Landing({ lang, setLang, error, onEnter }: { lang: Lang; setLang: (l: Lang) => void; error: string | null; onEnter: (code: string) => void }) {
   const t = useText();
   const [starting, setStarting] = useState(!!error);
+  const [notesOn, setNotesOn] = useState(false);
+  useEffect(() => { void canUseNotes().then(setNotesOn); }, []);
   const play = <button onClick={() => setStarting(true)} className="btn btn-ink">{t.play}</button>;
   const hero = useMotion<HTMLElement>((root) => {
     // The two friends slide in from their own side and everything starts when they meet.
@@ -73,7 +76,7 @@ export function Landing({ lang, setLang, error, onEnter }: { lang: Lang; setLang
           <Swim />
           <h2 className="mt-8 text-4xl md:text-6xl">{t.endTitle}</h2>
           <div className="mt-7">{play}</div>
-          <p className="mx-auto mt-7 max-w-[52ch] font-medium">{t.now}</p>
+          {notesOn && <p className="mx-auto mt-7 max-w-[52ch] font-medium">{t.now}</p>}
         </section>
       </main>
       <footer className="flex flex-wrap justify-between gap-x-8 gap-y-2 px-6 py-8 md:px-8"><p>{t.made}</p><a href="https://github.com/saaandbite/half" className="font-semibold underline underline-offset-4">{t.source}</a></footer>

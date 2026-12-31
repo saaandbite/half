@@ -40,10 +40,14 @@ export function validateQuestion(q: Question, material?: string): string[] {
     }
   }
 
-  // R7
+  // R7. Numbers inside words, as in 2NF, are names and do not count.
+  const numbers = (t: string) => t.match(/(?<![\p{L}\d.,])\d[\d.,]*(?![\p{L}\d])/gu)?.map((n) => n.replace(/[.,]+$/, "")) ?? [];
+  const onCards = new Set(all.flatMap((f) => numbers(f.text)));
+  const leaked = numbers(q.prompt).filter((n) => onCards.has(n));
+  if (leaked.length) bad.push(`The prompt repeats numbers from the cards: ${leaked.join(", ")}.`);
   for (const a of q.cardA)
     for (const b of q.cardB)
-      if (overlap(words(a.text), words(b.text)).jaccard > 0.6) bad.push(`Facts ${a.id} and ${b.id} say nearly the same thing.`);
+      if (overlap(words(a.text), words(b.text)).jaccard > 0.85) bad.push(`Facts ${a.id} and ${b.id} say nearly the same thing.`);
 
   if (material !== undefined) {
     const quote = words(q.sourceQuote);

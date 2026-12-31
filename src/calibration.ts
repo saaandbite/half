@@ -11,19 +11,21 @@ const number = (id: string, label: string, key: string): Part => ({ id, label, t
 
 const krsColumns = ["NIM", "KodeMK", "NamaMhs", "NamaMK", "SKS", "Nilai", "Prodi", "Kaprodi"];
 const krsTable = "Tabel KRS(NIM, KodeMK, NamaMhs, NamaMK, SKS, Nilai, Prodi, Kaprodi) dengan kunci (NIM, KodeMK).";
-const krsSet = (key: string[]): Part => ({ id: "p1", label: "Kolom yang tetap di tabel KRS setelah 2NF", type: "set", options: krsColumns, key });
+const krsSet = (key: string[]): Part => ({ id: "p1", label: "Kolom yang tetap di tabel KRS (berhenti di 2NF, jangan lanjut ke 3NF)", type: "set", options: krsColumns, key });
 
 export const calibration: { name: string; shouldPass: boolean; question: Question }[] = [
   {
-    name: "2NF, trial 3",
+    // Trial 3 without Kaprodi: solvers holding both cards kept removing it, which is a 3NF step.
+    // The Prodi fact is also reworded, since it could be read as KodeMK → Prodi.
+    name: "2NF, trial 4",
     shouldPass: true,
     question: {
       kind: "concept",
       prompt: "Tabel KRS diubah ke bentuk 2NF. Kolom mana yang tetap berada di tabel KRS?",
-      cardA: card("A", krsTable, "★ SKS dicatat per pengambilan, karena mahasiswa akselerasi bisa mengambil versi 2 atau 3 SKS."),
-      cardB: card("B", "Ketergantungan: NIM → NamaMhs. KodeMK → NamaMK. Prodi → Kaprodi.", "★ Kampus ini punya mahasiswa double degree: prodi dicatat per mata kuliah yang diambil."),
-      parts: [krsSet(["NIM", "KodeMK", "SKS", "Nilai", "Prodi", "Kaprodi"])],
-      explanation: "NamaMhs dan NamaMK bergantung pada sebagian kunci, jadi pindah. SKS (A2) dan Prodi (B2) bergantung pada seluruh kunci. Kaprodi bergantung transitif lewat Prodi, itu urusan 3NF.",
+      cardA: card("A", krsTable.replace(", Kaprodi", ""), "★ SKS dicatat per pengambilan, karena mahasiswa akselerasi bisa mengambil versi 2 atau 3 SKS."),
+      cardB: card("B", "Ketergantungan: NIM → NamaMhs. KodeMK → NamaMK.", "★ Ada mahasiswa double degree. Untuk setiap mata kuliah yang diambil, tiap mahasiswa memilih sendiri prodi mana yang menerima nilainya."),
+      parts: [{ ...krsSet(["NIM", "KodeMK", "SKS", "Nilai", "Prodi"]), options: krsColumns.filter((c) => c !== "Kaprodi") }],
+      explanation: "NamaMhs dan NamaMK bergantung pada sebagian kunci, jadi pindah. SKS (A2) dan Prodi (B2) bergantung pada seluruh kunci.",
       keyFacts: ["A1", "A2", "B1", "B2"],
       sourceQuote: "",
     },
@@ -43,8 +45,23 @@ export const calibration: { name: string; shouldPass: boolean; question: Questio
     },
   },
   {
-    name: "TCP loss, trial 3",
+    name: "TCP loss, trial 4",
     shouldPass: true,
+    question: {
+      kind: "process",
+      prompt: "Klien mengirim beberapa segmen ke server. Berapa nomor ACK terakhir dari server, dan berapa byte yang harus dikirim ulang klien?",
+      cardA: card("A", "Sambungan sudah terbuka. Klien mengirim empat segmen berurutan tanpa jeda.", "S1 mulai di seq=1001 berisi 200 byte, S2 berisi 300 byte, S3 berisi 100 byte, S4 berisi 250 byte."),
+      cardB: card("B", "Server memakai ACK kumulatif dan menyimpan segmen yang datang tidak urut.", "★ Segmen ketiga tidak pernah sampai. Segmen lain sampai semua."),
+      parts: [number("p1", "Nomor ACK terakhir dari server", "1501"), number("p2", "Jumlah byte yang dikirim ulang", "100")],
+      explanation: "S3 mulai di 1001 + 200 + 300 = 1501 dan hilang (B2), jadi server terus mengirim ACK=1501. Karena S4 disimpan (B1), hanya 100 byte S3 yang dikirim ulang.",
+      keyFacts: ["A2", "B1", "B2"],
+      sourceQuote: "",
+    },
+  },
+  {
+    // The prompt gives away that a segment is lost, and the middle of three is the obvious guess.
+    name: "TCP loss, trial 3",
+    shouldPass: false,
     question: {
       kind: "process",
       prompt: "Klien mengirim beberapa segmen ke server. Berapa nomor ACK yang dikirim server setelah menerima segmen terakhir, dan segmen mana yang harus dikirim ulang?",

@@ -1,5 +1,5 @@
 import { TooLargeError, type Llm } from "./llm.ts";
-import { GENERATE, TEST, answersSchema, generateUser, questionsSchema, testUser } from "./prompts.ts";
+import { GENERATE, TEST, answersSchema, generateUser, questionSchema, testUser, type Rejected } from "./prompts.ts";
 import { runFailure, scoreRun } from "./score.ts";
 import type { Kind, PartAnswer, Question, Run, Side, Verdict } from "./types.ts";
 import { validateQuestion } from "./validate.ts";
@@ -16,7 +16,7 @@ export type PipelineEvent =
 
 async function answer(llm: Llm, questions: Question[], side: Side): Promise<PartAnswer[][]> {
   try {
-    const out = (await llm.json({ purpose: `test ${side}`, system: TEST, user: testUser(questions, side), schemaName: "answers", schema: answersSchema, effort: "medium", maxTokens: 5000 })) as {
+    const out = (await llm.json({ purpose: `test ${side}`, system: TEST, user: testUser(questions, side), schemaName: "answers", schema: answersSchema, effort: "medium", maxTokens: 1500 + 500 * questions.length })) as {
       answers: { question: number; parts: PartAnswer[] }[];
     };
     const found = questions.map((_, i) => out.answers.find((a) => a.question === i + 1)?.parts);
@@ -57,45 +57,41 @@ export async function testQuestions(llm: Llm, questions: Question[], rounds = RO
   return verdicts;
 }
 
-async function generate(llm: Llm, material: string, kinds: Kind[], avoid: string[], feedback: string[]): Promise<Question[]> {
-  try {
-    const out = (await llm.json({ purpose: "generate", system: GENERATE, user: generateUser(material, kinds, avoid, feedback), schemaName: "questions", schema: questionsSchema, effort: "medium", maxTokens: 5000 })) as { questions: Question[] };
-    return out.questions.slice(0, kinds.length);
-  } catch (e) {
-    if (!(e instanceof TooLargeError) || kinds.length === 1) throw e;
-    const first = await generate(llm, material, kinds.slice(0, 1), avoid, feedback);
-    return [...first, ...(await generate(llm, material, kinds.slice(1), [...avoid, ...first.map((q) => q.prompt)], feedback))];
-  }
+async function generate(llm: Llm, material: string, kind: Kind, avoid: string[], rejected?: Rejected): Promise<Question> {
+  const q = (await llm.json({ purpose: "generate", system: GENERATE, user: generateUser(material, kind, avoid, rejected), schemaName: "question", schema: questionSchema, effort: "medium", maxTokens: 4500 })) as Question;
+  return { ...q, kind, keyFacts: q.keyFacts.flatMap((f) => f.match(/\b[AB]\d+\b/g) ?? []) };
 }
 
 export interface PipelineOptions {
   kinds: Kind[];
+  /** Writes the questions; the first argument tests them. Separate models have separate free limits. */
+  writer?: Llm;
   rounds?: number;
   onEvent?: (e: PipelineEvent) => void;
 }
 
 /** Writes one question per requested kind, rewriting rejected ones up to MAX_REWRITES times. */
-export async function buildSession(llm: Llm, material: string, { kinds, rounds = ROUNDS, onEvent = () => {} }: PipelineOptions): Promise<Question[]> {
+export async function buildSession(llm: Llm, material: string, { kinds, writer = llm, rounds = ROUNDS, onEvent = () => {} }: PipelineOptions): Promise<Question[]> {
   const accepted = new Map<number, Question>();
-  const feedback = new Map<number, string[]>();
+  const feedback = new Map<number, Rejected>();
   let open = kinds.map((_, slot) => slot);
   for (let attempt = 1; attempt <= MAX_REWRITES + 1 && open.length; attempt++) {
     const drafts: { slot: number; q: Question }[] = [];
-    // Two per call keeps each request inside the free per-minute token limit.
-    for (let i = 0; i < open.length; i += 2) {
-      const slots = open.slice(i, i + 2);
+    for (const slot of open) {
       const avoid = [...accepted.values(), ...drafts.map((d) => d.q)].map((q) => q.prompt);
-      const reasons = [...new Set(slots.flatMap((s) => feedback.get(s) ?? []))];
-      const written = await generate(llm, material, slots.map((s) => kinds[s]!), avoid, reasons);
-      slots.forEach((slot, n) => {
-        const q = written[n];
-        if (!q) return onEvent({ type: "missing", slot, attempt });
-        const problems = validateQuestion(q, material);
-        if (problems.length) {
-          feedback.set(slot, problems);
-          onEvent({ type: "rejected", slot, attempt, stage: "check", reasons: problems, question: q, runs: [] });
-        } else drafts.push({ slot, q });
-      });
+      let q: Question;
+      try {
+        q = await generate(writer, material, kinds[slot]!, avoid, feedback.get(slot));
+      } catch (e) {
+        if (!(e instanceof TooLargeError)) throw e;
+        onEvent({ type: "missing", slot, attempt });
+        continue;
+      }
+      const problems = validateQuestion(q, material);
+      if (problems.length) {
+        feedback.set(slot, { question: q, problem: problems.join(" ") });
+        onEvent({ type: "rejected", slot, attempt, stage: "check", reasons: problems, question: q, runs: [] });
+      } else drafts.push({ slot, q });
     }
     const verdicts = await testQuestions(llm, drafts.map((d) => d.q), rounds);
     drafts.forEach(({ slot, q }, i) => {
@@ -104,7 +100,8 @@ export async function buildSession(llm: Llm, material: string, { kinds, rounds =
         accepted.set(slot, q);
         onEvent({ type: "accepted", slot, attempt, question: q, runs: v.runs });
       } else {
-        feedback.set(slot, [`"${q.prompt}" ${v.reason}`]);
+        const given = v.runs.at(-1)!.answers.map((a) => `${a.id} = ${a.value.join(", ")}`).join("; ");
+        feedback.set(slot, { question: q, problem: `${v.reason} That solver answered: ${given}.` });
         onEvent({ type: "rejected", slot, attempt, stage: "one-sided test", reasons: [v.reason], question: q, runs: v.runs });
       }
     });

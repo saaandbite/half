@@ -15,12 +15,12 @@ const quote = "Server memakai ACK kumulatif untuk segmen yang sampai.";
 const make = (prompt: string): Question => ({ ...structuredClone(good), prompt, sourceQuote: quote });
 
 /** Answers each side with the key, or with junk, as `right` decides. */
-function fake(questions: () => Question[], right: (q: Question, side: string, call: number) => boolean) {
+function fake(question: () => Question, right: (q: Question, side: string, call: number) => boolean) {
   const calls: LlmRequest[] = [];
   const llm: Llm = {
     async json(req) {
       calls.push(req);
-      if (req.purpose === "generate") return { questions: questions() };
+      if (req.purpose === "generate") return question();
       const asked = [...req.user.matchAll(/^Question (\d+): (.*)$/gm)];
       return {
         answers: asked.map(([, n, prompt]) => {
@@ -64,6 +64,12 @@ test("good paper questions pass the free checks; broken ones do not", () => {
   broken.cardB[1]!.twist = false;
   broken.parts[0]!.key = ["banyak"];
   assert.equal(validateQuestion(broken).length, 3);
+  assert.deepEqual(validateQuestion(make("Tabel 2NF ini punya 200 baris. Berapa sisanya?")), ["The prompt repeats numbers from the cards: 200."]);
+  // Same sentence pattern, different fact: this once rejected a sound question.
+  const alike = make("x");
+  alike.cardA[0]!.text = "Credits dicatat per pengambilan, sehingga Credits bergantung pada kombinasi StudentID dan CourseID.";
+  alike.cardB[0]!.text = "Advisor ditetapkan per pengambilan, sehingga Advisor bergantung pada kombinasi StudentID dan CourseID.";
+  assert.deepEqual(validateQuestion(alike), []);
   assert.match(validateQuestion({ ...good, sourceQuote: "Ini kalimat karangan yang jelas tidak pernah tertulis" }, quote)[0]!, /sourceQuote/);
 });
 
@@ -78,7 +84,7 @@ test("a one-sided prompt never contains the other card", () => {
 
 test("five sound questions cost nine calls", async () => {
   const qs = [1, 2, 3, 4, 5].map((n) => make(`soal ${n}`));
-  const f = fake(() => [], (_, side) => side === "AB");
+  const f = fake(() => good, (_, side) => side === "AB");
   f.know(...qs);
   const verdicts = await testQuestions(f.llm, qs);
   assert.ok(verdicts.every((v) => v.passed && v.runs.length === 9));
@@ -87,7 +93,7 @@ test("five sound questions cost nine calls", async () => {
 
 test("one lucky solo run or one failed joint run disqualifies, and stops testing that question", async () => {
   const [solo, joint, fine] = [make("solo"), make("joint"), make("fine")];
-  const f = fake(() => [], (q, side, call) => (q === solo && side === "B" && call > 3 ? true : q === joint && side === "AB" && call > 6 ? false : side === "AB"));
+  const f = fake(() => good, (q, side, call) => (q === solo && side === "B" && call > 3 ? true : q === joint && side === "AB" && call > 6 ? false : side === "AB"));
   f.know(solo, joint, fine);
   const v = await testQuestions(f.llm, [solo, joint, fine]);
   assert.deepEqual(v.map((x) => x.passed), [false, false, true]);
@@ -104,19 +110,19 @@ test("a tester that skips a part is asked again, not counted as wrong", async ()
 
 test("rejected questions are rewritten with the reason, then dropped after three rewrites", async () => {
   let n = 0;
-  const f = fake(() => { const qs = [make(`v${n++}`), make(`v${n++}`)]; f.know(...qs); return qs; }, (q, side) => side === "AB" || q.prompt === "v0" || Number(q.prompt.slice(1)) % 2 === 0 && Number(q.prompt.slice(1)) > 0);
+  const f = fake(() => { const q = make(`v${n++}`); f.know(q); return q; }, (q, side) => side === "AB" || q.prompt !== "v1");
   const types: string[] = [];
   const out = await buildSession(f.llm, quote, { kinds: ["process", "process"], onEvent: (e) => types.push(e.type) });
   const generated = f.calls.filter((c) => c.purpose === "generate");
   assert.deepEqual(out.map((q) => q.prompt), ["v1"]);
-  assert.equal(generated.length, 4);
-  assert.match(generated[1]!.user, /Card A alone answered 100%/);
+  assert.equal(generated.length, 5);
+  assert.match(generated[2]!.user, /Card A alone answered 100%/);
   assert.equal(types.at(-1), "dropped");
 });
 
 test("a batch that does not fit is split", async () => {
   const qs = [make("a"), make("b"), make("c")];
-  const f = fake(() => [], (_, side) => side === "AB");
+  const f = fake(() => good, (_, side) => side === "AB");
   f.know(...qs);
   const llm: Llm = { json: async (r) => { if ((r.user.match(/^Question/gm) ?? []).length > 1) throw new TooLargeError(); return f.llm.json(r); } };
   assert.ok((await testQuestions(llm, qs, 1)).every((v) => v.passed));

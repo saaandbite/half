@@ -1,4 +1,5 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { calibration } from "./calibration.ts";
 import { readMaterial } from "./material.ts";
@@ -7,7 +8,7 @@ import { ROUNDS, buildSession, testQuestions, type PipelineEvent } from "./pipel
 import { selectPassages } from "./pipeline/text.ts";
 import type { Kind, Run } from "./pipeline/types.ts";
 
-const { positionals, values } = parseArgs({ allowPositionals: true, options: { topic: { type: "string", default: "" }, count: { type: "string", default: "5" }, rounds: { type: "string", default: String(ROUNDS) } } });
+const { positionals, values } = parseArgs({ allowPositionals: true, options: { topic: { type: "string", default: "" }, count: { type: "string", default: "5" }, kinds: { type: "string", default: "concept,calculation,process" }, writer: { type: "string", default: "" }, only: { type: "string", default: "" }, rounds: { type: "string", default: String(ROUNDS) } } });
 const [command, file] = positionals;
 if (command !== "calibrate" && !(command === "make" && file)) {
   console.log('Usage:\n  npm run half -- calibrate\n  npm run half -- make notes.pdf --topic "normalisasi 2NF" --count 5');
@@ -16,16 +17,25 @@ if (command !== "calibrate" && !(command === "make" && file)) {
 
 const clients = providersFromEnv().map((p) => new ChatLlm(p));
 const llm = new FallbackLlm(clients);
+let writer = llm;
+if (values.writer) {
+  const client = new ChatLlm({ ...providersFromEnv()[0]!, model: values.writer });
+  clients.push(client);
+  writer = new FallbackLlm([client]);
+}
 const rounds = Number(values.rounds);
 const start = Date.now();
 const show = (runs: Run[]) => runs.map((r) => `${r.side}${r.round}:${Math.round(r.share * 100)}%`).join(" ");
 let log: unknown;
 let failed = false;
+mkdirSync("logs", { recursive: true });
+const save = () => writeFileSync(`logs/${command}-${start}.json`, JSON.stringify({ log, usage: clients.flatMap((c) => c.usage) }, null, 2));
 
 try {
   if (command === "calibrate") {
-    const verdicts = await testQuestions(llm, calibration.map((c) => c.question), rounds);
-    const rows = calibration.map((c, i) => ({ name: c.name, expected: c.shouldPass, ...verdicts[i]! }));
+    const picked = calibration.filter((c) => c.name.includes(values.only));
+    const verdicts = await testQuestions(llm, picked.map((c) => c.question), rounds);
+    const rows = picked.map((c, i) => ({ name: c.name, expected: c.shouldPass, ...verdicts[i]! }));
     for (const r of rows) console.log(`${r.expected === r.passed ? "agrees   " : "DISAGREES"} ${r.name}: expected ${r.expected ? "pass" : "fail"}, got ${r.passed ? "pass" : "fail"} | ${show(r.runs)}${r.reason ? ` | ${r.reason}` : ""}`);
     failed = rows.some((r) => r.expected !== r.passed);
     log = rows;
@@ -34,31 +44,31 @@ try {
     if (needsOcr.length) console.log(`Pages without text, need OCR: ${needsOcr.join(", ")}`);
     const material = selectPassages(text, values.topic);
     console.log(`Material: ${text.length} characters, sending ${material.length}`);
-    const order: Kind[] = ["concept", "calculation", "process"];
-    const kinds = Array.from({ length: Number(values.count) }, (_, i) => order[i % 3]!);
+    const order = values.kinds.split(",") as Kind[];
+    const kinds = Array.from({ length: Number(values.count) }, (_, i) => order[i % order.length]!);
     const events: PipelineEvent[] = [];
     log = events;
     const questions = await buildSession(llm, material, {
       kinds,
+      writer,
       rounds,
       onEvent: (e) => {
         events.push(e);
+        save();
         const where = `Question ${e.slot + 1}`;
         if (e.type === "accepted") console.log(`${where} passed on attempt ${e.attempt} | ${show(e.runs)}`);
         else if (e.type === "rejected") console.log(`${where} rejected (${e.stage}, attempt ${e.attempt}) | ${show(e.runs)} ${e.reasons.join(" ")}`);
         else console.log(`${where} ${e.type}`);
       },
     });
-    await mkdir("logs", { recursive: true });
-    await writeFile("logs/session.json", JSON.stringify(questions, null, 2));
-    console.log(`${questions.length} of ${kinds.length} questions ready: logs/session.json`);
+    await writeFile(`logs/session-${start}.json`, JSON.stringify(questions, null, 2));
+    console.log(`${questions.length} of ${kinds.length} questions ready: logs/session-${start}.json`);
   }
 } finally {
   const usage = clients.flatMap((c) => c.usage);
   const sum = (k: "input" | "cached" | "output") => usage.reduce((n, u) => n + u[k], 0);
   console.log(`${usage.length} calls, ${sum("input")} input tokens (${sum("cached")} cached), ${sum("output")} output, ${Math.round((Date.now() - start) / 1000)} s, of which ${Math.round(clients.reduce((n, c) => n + c.waitedMs, 0) / 1000)} s waiting on limits`);
   for (const c of clients) if (Object.keys(c.limits).length) console.log(c.limits);
-  await mkdir("logs", { recursive: true });
-  await writeFile(`logs/${command}-${start}.json`, JSON.stringify({ log, usage }, null, 2));
+  save();
 }
 process.exitCode = failed ? 1 : 0;

@@ -5,6 +5,7 @@ export interface LlmRequest {
   schemaName: string;
   schema: object;
   effort: "low" | "medium" | "high";
+  /** Reserved against the per-minute limit up front, so keep it close to what is needed. */
   maxTokens: number;
 }
 export interface Llm { json(req: LlmRequest): Promise<unknown> }
@@ -42,6 +43,7 @@ export class ChatLlm implements Llm {
 
   async json(req: LlmRequest): Promise<unknown> {
     const { name, url, apiKey, model } = this.config;
+    const gptOss = model.includes("gpt-oss");
     for (let attempt = 1; ; attempt++) {
       const start = Date.now();
       let res: Response;
@@ -54,9 +56,10 @@ export class ChatLlm implements Llm {
             model,
             // The fixed instructions come first so the provider can cache them.
             messages: [{ role: "system", content: req.system }, { role: "user", content: req.user }],
-            reasoning_effort: req.effort,
+            // Only the gpt-oss models take effort levels and strict schemas.
+            ...(gptOss ? { reasoning_effort: req.effort } : { reasoning_format: "hidden" }),
             max_completion_tokens: req.maxTokens,
-            response_format: { type: "json_schema", json_schema: { name: req.schemaName, strict: true, schema: req.schema } },
+            response_format: { type: "json_schema", json_schema: { name: req.schemaName, strict: gptOss, schema: req.schema } },
           }),
         });
       } catch (e) {
@@ -74,8 +77,10 @@ export class ChatLlm implements Llm {
           await this.wait(after + 1);
           continue;
         }
-        // Groq answers 400 when the model's output does not match the schema; that can succeed on a retry.
-        if ((res.status >= 500 || body.includes("json_validate_failed")) && attempt < 4) {
+        // Groq answers this when the output does not fit the schema, most often because
+        // reasoning used up the token limit. Repeating it as is only burns quota.
+        if (body.includes("json_validate_failed")) throw new TooLargeError(body.slice(0, 300));
+        if (res.status >= 500 && attempt < 4) {
           await this.wait(attempt);
           continue;
         }

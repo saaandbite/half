@@ -25,6 +25,7 @@ const fits = async (name) => { for (const p of [a, b]) assert.ok(await p.evaluat
 try {
   await a.goto(url);
   await shot("1-home");
+  await a.getByRole("button", { name: "Main bareng teman" }).first().click();
   await a.getByLabel("Nama panggilanmu").fill("Ayu");
   await tap(a, "Mulai sesi");
   await a.getByText("Minta temanmu memindai ini").waitFor();
@@ -35,6 +36,7 @@ try {
   await tap(b, `Gabung sesi ${code}`);
   await a.getByText("Bima sudah masuk").waitFor();
   await shot("3-lobby");
+  for (const p of [a, b]) assert.ok(await p.getByRole("button", { name: "Aku siap" }).evaluate((e) => e.getBoundingClientRect().bottom <= innerHeight), "ready button is on screen");
   await tap(a, "Aku siap"); await tap(b, "Aku siap");
 
   // Question 1: a wrong try, then the right set.
@@ -90,14 +92,25 @@ try {
   await tap(a, "Satukan gambarnya"); await tap(b, "Satukan gambarnya");
   await a.getByText("Taruh dua HP berdampingan").waitFor();
   await fits("merge");
-  const seam = (p) => p.locator("svg[viewBox$='378']").evaluate((e) => innerHeight - e.getBoundingClientRect().bottom);
+  const seam = (p) => p.locator("[data-band]").last().evaluate((e) => innerHeight - e.getBoundingClientRect().bottom);
   assert.equal(await seam(a), await seam(b), "halves line up from the bottom edge");
   await shot("9-merge");
   await tap(a, "Sudah menyatu"); await tap(b, "Sudah menyatu");
   await a.getByText("Ayu dan Bima, selesai!").waitFor();
-  await shot("10-summary");
+  await a.waitForTimeout(1500);
+  // Distance from the seam: the same on both phones, or the whale would jump between them.
+  const whale = (p, side) => p.locator("[data-whale]").evaluate((e, s) => { const b = e.getBoundingClientRect(); return b.left + b.width / 2 - (s === "A" ? innerWidth : 0); }, side);
+  const [wa, wb] = await Promise.all([whale(a, "A"), whale(b, "B")]);
+  assert.ok(Math.abs(wa) < 850 && Math.abs(wa - wb) < 120, `whale at ${wa} and ${wb}`);
+  console.log(`Whale offset between phones: ${Math.round(Math.abs(wa - wb))} px`);
+  if (shots) await Promise.all([a.screenshot({ path: `${shots}/10-whale-a.png` }), b.screenshot({ path: `${shots}/10-whale-b.png` })]);
+  await a.waitForTimeout(3800);
+  assert.ok(await a.locator(".vanish").evaluate((e) => getComputedStyle(e).visibility === "hidden"), "the whale clears the screen");
+  const [download] = await Promise.all([a.waitForEvent("download"), tap(a, "Simpan gambarnya")]).catch(() => []);
+  if (shots && download) await download.saveAs(`${shots}/12-kept.png`);
+  await shot("11-summary");
   await tap(a, "Sesi baru");
-  await a.getByText("Mulai sesi").waitFor();
+  await a.getByText("Coba sendirian dulu").waitFor();
   console.log("Two-phone session: ok");
 } catch (e) {
   if (shots) await shot("failed");

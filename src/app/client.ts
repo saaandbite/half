@@ -6,7 +6,9 @@ import type { Action, View } from "../room/room.ts";
 /** Without live updates the phone asks often; with them, only to show it is still there. */
 const POLL_MS = 800;
 const POLL_LIVE_MS = 2500;
-const seatKey = (code: string) => `half:${code}`;
+/** Set when this page is one of the two phones on the "both phones here" screen. */
+export const frame = new URLSearchParams(location.search).get("as");
+const seatKey = (code: string, as = frame) => `half:${code}${as ? `:${as}` : ""}`;
 
 export class ApiError extends Error {}
 
@@ -20,9 +22,9 @@ async function call<T>(method: string, path: string, token = "", body?: unknown,
 export const savedSeat = (code: string) => localStorage.getItem(seatKey(code));
 export const forgetSeat = (code: string) => localStorage.removeItem(seatKey(code));
 
-export async function enter(name: string, lang: Lang, code?: string): Promise<string> {
+export async function enter(name: string, lang: Lang, code?: string, as = frame): Promise<string> {
   const r = await call<{ code: string; token: string }>("POST", code ? `/${code}/join` : "", "", { name }, lang);
-  localStorage.setItem(seatKey(r.code), r.token);
+  localStorage.setItem(seatKey(r.code, as), r.token);
   return r.code;
 }
 

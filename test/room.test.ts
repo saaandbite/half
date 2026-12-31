@@ -200,3 +200,12 @@ test("two languages in one room: each phone reads its own, answers still match",
   assert.equal(names[0]!.name, names[1]!.name, "a name cut in two is one word");
   assert.notEqual(names[0]!.right, names[1]!.right);
 });
+
+test("both phones learn how long the screen has been up", async () => {
+  const w = world();
+  const { a, b, see, ready } = await w.start();
+  w.skip(3000);
+  await ready("lobby");
+  w.skip(700);
+  assert.deepEqual([(await see(a)).since, (await see(b)).since], [700, 700]);
+});

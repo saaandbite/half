@@ -78,7 +78,7 @@ export const demoSession: Session = {
         ar: {
           prompt: `حُوِّل جدول التسجيل ${ltr("Enrolment")} إلى الصيغة المعيارية الثانية ${ltr("(2NF)")}. ما الأعمدة التي تبقى في هذا الجدول؟`,
           cardA: [`الجدول ${ltr(table)} ومفتاحه ${ltr("(StudentID, CourseID)")}.`, `تُسجَّل الساعات المعتمدة ${ltr("Credits")} لكل عملية تسجيل على حدة، لأن طلاب المسار السريع يمكنهم أخذ المقرر نفسه بساعتين ${ltr("(2)")} أو بثلاث ساعات ${ltr("(3)")}.`],
-          cardB: [`الاعتماديات: ${ltr("StudentID → StudentName")} و ${ltr("CourseID → CourseName")}.`, `بعض الطلاب يدرسون تخصصين. في كل مقرر يسجله الطالب، يختار بنفسه التخصص ${ltr("Major")} الذي تُحتسب له الدرجة.`],
+          cardB: [`بعض الاعتماديات، والقائمة غير كاملة: ${ltr("StudentID → StudentName")} و ${ltr("CourseID → CourseName")}.`, `بعض الطلاب يدرسون تخصصين. في كل مقرر يسجله الطالب، يختار بنفسه التخصص ${ltr("Major")} الذي تُحتسب له الدرجة.`],
           labels: [`الأعمدة التي تبقى في ${ltr("Enrolment")} (توقّفا عند ${ltr("2NF")} ولا تنتقلا إلى ${ltr("3NF")})`],
           options: [columns],
           explanation: `يعتمد ${ltr("StudentName")} و ${ltr("CourseName")} على جزء من المفتاح فقط، لذلك يُنقلان. أما ${ltr("Credits")} ${ltr("(A2)")} و ${ltr("Major")} ${ltr("(B2)")} فيعتمدان على المفتاح كاملًا، لذلك يبقيان.`,

@@ -21,7 +21,8 @@ Open the *Network* address it prints on two phones on the same wifi. One starts 
 - **Two people lock an answer.** One suggests, the other agrees or changes it. Agreeing to a suggestion that was just replaced does nothing.
 - **Help comes in steps** after 90 seconds without a suggestion or two wrong answers, and never gives the answer to one person.
 - **The clock only runs while both phones are connected.** Scanning the code again returns to the same question.
-- **The concept map is one drawing cut at the seam**, so its names are readable only with the phones side by side.
+- **The final picture is one drawing cut at the seam**, so its names are readable only with the phones side by side. The server tells each phone how long a screen has been up, so the high five and the whale play in step on both.
+- **Alone at a laptop?** Open `/?both` to play both phones on one screen.
 
 Locally, rooms live in the server's memory and phones ask for changes every 0.8 seconds. Online, rooms live in Supabase for a day, and Supabase Realtime tells the phones when to fetch.
 
@@ -37,7 +38,7 @@ Secret keys stay on the server: never give one a name that starts with `VITE_`, 
 
 ## Languages
 
-English, Indonesian, Chinese and Arabic (right to left), for the interface and the ready-made questions. Each phone picks its own; answers are exchanged as language-neutral values, so two people can play in different languages. `npm run half -- demo --lang en` runs the one-sided test on a translation. English, Indonesian and Chinese passed (31 Dec 2026). Arabic has not been run yet, and no native speaker has reviewed the Chinese or Arabic.
+English, Indonesian, Chinese and Arabic (right to left), for the interface and the ready-made questions. Each phone picks its own; answers are exchanged as language-neutral values, so two people can play in different languages. `npm run half -- demo --lang en` runs the one-sided test on a translation. All four passed (31 Dec 2026); the Arabic 2NF question needed one card reworded first. No native speaker has reviewed the Chinese or Arabic yet.
 
 ## How the question pipeline works
 
@@ -67,4 +68,4 @@ Results of every run are written to `logs/`. Tests use a fake model and need no 
 
 ## Use of AI
 
-The code was written with Claude Code (Anthropic), directed by the author. The app calls gpt-oss-120b to write and test questions. No code from before the hackathon is included.
+The code was written with Claude Code (Anthropic), directed by the author. The brand and artwork were made with Codex and OpenAI ImageGen; `design/ASSET_LOG.md` lists the prompts and `design/BRIEF.md` is what was asked for. The app calls gpt-oss-120b to write and test questions. No code from before the hackathon is included.

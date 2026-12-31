@@ -16,8 +16,11 @@
     "half": "node src/cli.ts"
   },
   "dependencies": {
-    "@fontsource-variable/alexandria": "^6.0.2",
-    "@fontsource-variable/bricolage-grotesque": "^6.0.3",
+    "@fontsource-variable/baloo-bhaijaan-2": "^6.0.2",
+    "@fontsource-variable/fredoka": "^6.0.1",
+    "@fontsource-variable/noto-sans": "^6.0.2",
+    "@fontsource-variable/noto-sans-arabic": "^6.0.1",
+    "@fontsource/zcool-kuaile": "^6.0.1",
     "@supabase/realtime-js": "^2.121.0",
     "pdfjs-dist": "^6.5.438",
     "qrcode": "^1.5.4",

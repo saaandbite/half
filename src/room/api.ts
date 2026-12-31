@@ -70,14 +70,16 @@ export async function handleApi(req: Request, store: Store, now: () => number = 
       const { v, moved } = await change(store, code, (r) => {
         const seat = seatOf(r, token);
         const t = now();
-        const phase = r.phase;
+        const before = `${r.phase}${r.index}`;
         tick(r, t);
         const me = r.players[seat]!;
         const stale = t - me.seenAt >= SEEN_EVERY_MS || me.lang !== lang;
         me.lang = lang;
         if (action || stale) me.seenAt = t;
         if (action) act(r, seat, action);
-        return { save: !!action || stale || r.phase !== phase, result: { v: view(r, seat, t, lang), moved: !!action || r.phase !== phase } };
+        const moved = `${r.phase}${r.index}` !== before;
+        if (moved) r.phaseAt = t;
+        return { save: !!action || stale || moved, result: { v: view(r, seat, t, lang), moved: !!action || moved } };
       });
       if (moved) await live?.ping(code);
       return reply(200, v);

@@ -22,6 +22,8 @@ export interface Room {
   session: Session;
   players: Record<Seat, Player | null>;
   phase: Phase;
+  /** When this screen began, so both phones can play its animation in step. */
+  phaseAt: number;
   ready: Record<Seat, boolean>;
   index: number;
   tickAt: number;
@@ -55,7 +57,7 @@ const bothOnline = (r: Room, now: number) => online(r.players.A, now) && online(
 
 export function createRoom(code: string, session: Session, now: number): Room {
   return {
-    code, createdAt: now, session, players: { A: null, B: null }, phase: "lobby", ready: { A: false, B: false },
+    code, createdAt: now, session, players: { A: null, B: null }, phase: "lobby", phaseAt: now, ready: { A: false, B: false },
     index: 0, tickAt: now, remaining: QUESTION_MS, idle: 0, proposal: null, proposals: 0, wrong: 0, help: 0, results: [],
   };
 }
@@ -141,6 +143,8 @@ export interface View {
   code: string;
   seat: Seat;
   phase: Phase;
+  /** Milliseconds this screen has been up. */
+  since: number;
   index: number;
   total: number;
   names: Record<Seat, string | null>;
@@ -160,7 +164,7 @@ export function view(r: Room, seat: Seat, now: number, lang: Lang): View {
   const q = localize(item, lang).question;
   const parts = q.parts.map(({ id, label, type, options }, i): ShownPart => ({ id, label, type, options: item.question.parts[i]!.options, optionLabels: options }));
   const v: View = {
-    code: r.code, seat, phase: r.phase, index: r.index, total: r.session.items.length,
+    code: r.code, seat, phase: r.phase, since: Math.max(0, now - r.phaseAt), index: r.index, total: r.session.items.length,
     names: { A: r.players.A?.name ?? null, B: r.players.B?.name ?? null },
     partnerOnline: online(r.players[other(seat)], now),
     ready: r.ready, remaining: r.remaining, running: r.phase === "question" && bothOnline(r, now),

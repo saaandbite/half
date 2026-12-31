@@ -1,48 +1,111 @@
 @import "tailwindcss";
-@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/fredoka";
+@import "@fontsource-variable/baloo-bhaijaan-2";
+@import "@fontsource-variable/noto-sans";
+@import "@fontsource-variable/noto-sans-arabic";
+@import "@fontsource/zcool-kuaile";
 
-@import "@fontsource-variable/alexandria";
-
+/* Colours and type follow design/BRAND.md. */
 @theme {
-  --font-sans: "Bricolage Grotesque Variable", "Alexandria Variable", "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
-  /* Two inks and what they make when printed over each other. */
-  --color-coral: #ff7452;
-  --color-azure: #56b9f2;
-  --color-both: #28123a;
-  --color-sheet: #fbfaff;
+  --font-sans: "Noto Sans Variable", "Noto Sans Arabic Variable", "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-title: "Fredoka Variable", "Baloo Bhaijaan 2 Variable", "ZCOOL KuaiLe", "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif;
+  --color-coral: #ff7b87;
+  --color-azure: #55bbff;
+  --color-ink: #101f43;
+  --color-sheet: #f6faff;
 }
 
 @layer base {
-  html { -webkit-text-size-adjust: 100%; }
-  body { background: var(--color-both); color: var(--color-both); font-optical-sizing: auto; overscroll-behavior: none; }
-  button, input { font: inherit; }
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+  body { background: var(--color-sheet); color: var(--color-ink); overscroll-behavior: none; }
+  h1, h2, h3, .btn { font-synthesis: none; }
+  h1, h2, h3 { font-family: var(--font-title); font-weight: 650; line-height: 1.08; text-wrap: balance; }
+  button, input, select { font: inherit; }
   button { cursor: pointer; touch-action: manipulation; }
-  :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+  :focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; }
+  .on-ink :focus-visible, .on-ink:focus-visible { outline-color: var(--color-sheet); }
 }
 
-[data-seat="A"] { --mine: var(--color-coral); --theirs: var(--color-azure); }
-[data-seat="B"] { --mine: var(--color-azure); --theirs: var(--color-coral); }
+[data-seat="A"] { --mine: var(--color-coral); --theirs: var(--color-azure); --out: -1; }
+[data-seat="B"] { --mine: var(--color-azure); --theirs: var(--color-coral); --out: 1; }
 
 @utility bg-mine { background-color: var(--mine); }
 @utility bg-theirs { background-color: var(--theirs); }
 @utility text-mine { color: var(--mine); }
 @utility text-theirs { color: var(--theirs); }
 
-/* The partner's ink floods in from the edge where the phones meet. */
-@keyframes flood { from { clip-path: inset(var(--from)); } to { clip-path: inset(0); } }
-[data-seat="A"] .flood { --from: 0 0 0 100%; }
-[data-seat="B"] .flood { --from: 0 100% 0 0; }
-.flood { animation: flood 0.7s cubic-bezier(0.7, 0, 0.2, 1) both; }
-.flood-late { animation-delay: 0.28s; }
-@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
-.rise { animation: rise 0.45s 0.75s both; }
-.rise-now { animation: rise 0.3s both; }
+/* Buttons sit on a ledge and go down when pressed. */
+@utility btn {
+  min-height: 3.75rem;
+  padding: 0.75rem 1.75rem;
+  border-radius: 1.25rem;
+  font-family: var(--font-title);
+  font-weight: 600;
+  font-size: 1.3rem;
+  line-height: 1.2;
+  border: 3px solid var(--color-ink);
+  box-shadow: 0 5px 0 var(--color-ink);
+  transition: transform 0.08s, box-shadow 0.08s;
+  &:active:not(:disabled) { transform: translateY(5px); box-shadow: 0 0 0 var(--color-ink); }
+  &:disabled { cursor: default; opacity: 0.55; box-shadow: none; transform: translateY(5px); }
+}
+@utility btn-ink { background: var(--color-ink); color: var(--color-sheet); box-shadow: 0 5px 0 #0008; }
+@utility btn-sheet { background: var(--color-sheet); color: var(--color-ink); }
+
+/* The cloud edge of the brand, on the side of the screen where the phones meet. */
+.seam { width: 24px; mask-size: 24px 48px; mask-repeat: repeat-y; }
+[data-seat="A"] .seam { right: 0; mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 48'%3E%3Cpath d='M24 0H2Q26 24 2 48H24z'/%3E%3C/svg%3E"); }
+[data-seat="B"] .seam { left: 0; mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 48'%3E%3Cpath d='M0 0H2Q26 24 2 48H0z'/%3E%3C/svg%3E"); }
+
+/*
+ * Moments both phones play together. --since is how long the server says this screen
+ * has been up, so a phone that hears about it later starts further into the animation.
+ */
+/* Doubled so it beats the shorthand in the classes below. */
+.sync.sync { animation-delay: calc(var(--at, 0s) - var(--since, 0ms)); animation-fill-mode: both; }
+@keyframes rise { from { opacity: 0; transform: translateY(16px); } }
+@keyframes clap { 0% { transform: translateX(calc(var(--out) * 90%)) rotate(calc(var(--out) * -14deg)); } 62% { transform: none; } 74% { transform: translateX(calc(var(--out) * 4%)); } 100% { transform: none; } }
+@keyframes ripple { 0% { transform: scale(0); opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
+@keyframes flood { from { clip-path: circle(0 at var(--seam-x) 260px); } to { clip-path: circle(150vmax at var(--seam-x) 260px); } }
+@keyframes join { from { transform: translateX(calc(var(--out) * 60%)); opacity: 0; } }
+@keyframes fly { from { transform: translate(-50%, 6vh) translateX(-900px) rotate(4deg); } 50% { transform: translate(-50%, -3vh) rotate(-3deg); } to { transform: translate(-50%, -10vh) translateX(900px) rotate(-6deg); } }
+@keyframes vanish { to { opacity: 0; visibility: hidden; } }
+@keyframes bob { 50% { transform: translateY(-8px); } }
+.rise { animation: rise 0.4s; }
+.clap { animation: clap 0.6s cubic-bezier(0.5, 0, 0.3, 1); }
+.ripple { animation: ripple 0.8s ease-out; }
+.flood { animation: flood 0.6s ease-out; }
+.join { animation: join 0.6s cubic-bezier(0.22, 0.82, 0.25, 1); }
+.fly { animation: fly 5s cubic-bezier(0.4, 0.2, 0.6, 0.8); }
+.vanish { animation: vanish 0.6s; }
+.bob { animation: bob 3.2s ease-in-out infinite; }
+[data-seat="A"] { --seam-x: 100%; }
+[data-seat="B"] { --seam-x: 0%; }
+
+/* Hero: the two friends slide in from their own side. Coordinates come from design/FRONTEND.md. */
+.stage { position: absolute; bottom: 0; left: 50%; translate: -50% 0; width: max(100%, calc(var(--hero-h) * 0.4986)); aspect-ratio: 1080 / 2166; --hero-h: 100%; }
+.friend { position: absolute; }
+.friend-a { left: -20.37%; width: 70.37%; bottom: 0; }
+.friend-b { left: 50%; width: 70.37%; bottom: 0; }
+@media (min-width: 768px) {
+  .stage { width: 100%; aspect-ratio: 2400 / 1758; }
+  .friend-a { left: 0; width: 37.92%; }
+  .friend-b { left: 62.08%; width: 37.92%; bottom: -0.9%; }
+}
+@keyframes from-left { from { transform: translateX(-70%); } }
+@keyframes from-right { from { transform: translateX(70%); } }
+.friend-a { animation: from-left 0.9s 0.1s cubic-bezier(0.22, 0.82, 0.25, 1) both; }
+.friend-b { animation: from-right 0.9s 0.1s cubic-bezier(0.22, 0.82, 0.25, 1) both; }
+
+dialog::backdrop { background: #101f43b8; }
+dialog[open] { animation: rise 0.25s; }
+
+/* Arabic marks and Chinese characters need more room than Latin headings. */
+:lang(ar) :is(h1, h2, h3) { line-height: 1.35; }
+:lang(zh) :is(h1, h2, h3) { line-height: 1.25; font-weight: 400; }
 
 @media (prefers-reduced-motion: reduce) {
-  .flood, .rise, .rise-now { animation: none; }
+  html { scroll-behavior: auto; }
+  *, ::before, ::after { animation: none !important; transition: none !important; }
+  .once { display: none; }
 }
-
-/* Arabic marks and Chinese characters need more room than tight Latin headings. */
-:lang(ar) h1, :lang(ar) h2 { line-height: 1.4; }
-:lang(zh) h1, :lang(zh) h2 { line-height: 1.2; }
-h1[aria-label="HALF"] { line-height: 1 !important; }

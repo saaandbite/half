@@ -33,7 +33,7 @@ test("store: insert, clash, versioned update, wrong token", async () => {
   const room = createRoom("BCDF", demoSession, 1e12);
   assert.ok(await s.insert(room));
   assert.ok(!(await s.insert(room)));
-  assert.ok(await s.update({ ...room, index: 1 }, 1));
+  assert.ok(await s.update({ ...room, index: 1 } as typeof room, 1));
   assert.ok(!(await s.update(room, 1)), "an old version cannot overwrite a new one");
   assert.deepEqual([(await s.get("BCDF"))!.room.index, (await s.get("BCDF"))!.version], [1, 2]);
   assert.equal(await s.get("GHJK"), null);

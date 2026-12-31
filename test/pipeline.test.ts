@@ -3,7 +3,8 @@ import { createServer } from "node:http";
 import { test } from "node:test";
 import { calibration } from "../src/calibration.ts";
 import { ChatLlm, FallbackLlm, QuotaError, TooLargeError, type Llm, type LlmRequest } from "../src/pipeline/llm.ts";
-import { buildSession, testQuestions } from "../src/pipeline/pipeline.ts";
+import { evaluate } from "../src/pipeline/formula.ts";
+import { buildSession, fromFormulas, fromSort, testQuestions } from "../src/pipeline/pipeline.ts";
 import { testUser } from "../src/pipeline/prompts.ts";
 import { isCorrect, parseNumber } from "../src/pipeline/score.ts";
 import { cleanPages, selectPassages } from "../src/pipeline/text.ts";
@@ -20,13 +21,13 @@ function fake(question: () => Question, right: (q: Question, side: string, call:
   const llm: Llm = {
     async json(req) {
       calls.push(req);
-      if (req.purpose === "generate") return question();
+      if (req.purpose === "generate") { const q = question(); return { ...q, parts: q.parts.map((p, i) => ({ label: p.label, type: "number", formula: ["1001 + 200 + 300", "100"][i], decimals: 0 })) }; }
       const asked = [...req.user.matchAll(/^Question (\d+): (.*)$/gm)];
       return {
-        answers: asked.map(([, n, prompt]) => {
+        answers: asked.flatMap(([, n, prompt]) => {
           const q = known.get(prompt!)!;
           const ok = right(q, req.purpose.slice(5), calls.length);
-          return { question: Number(n), parts: q.parts.map((p) => ({ id: p.id, value: ok ? p.key : ["0"] })) };
+          return q.parts.map((p) => ({ id: `${n}.${p.id}`, value: ok ? p.key : ["0"] }));
         }),
       };
     },
@@ -93,19 +94,20 @@ test("five sound questions cost nine calls", async () => {
 
 test("one lucky solo run or one failed joint run disqualifies, and stops testing that question", async () => {
   const [solo, joint, fine] = [make("solo"), make("joint"), make("fine")];
-  const f = fake(() => good, (q, side, call) => (q === solo && side === "B" && call > 3 ? true : q === joint && side === "AB" && call > 6 ? false : side === "AB"));
+  const f = fake(() => good, (q, side, call) => (q === solo && side === "B" && call > 3 ? true : q === joint && side === "AB" && call === 3 ? false : side === "AB"));
   f.know(solo, joint, fine);
   const v = await testQuestions(f.llm, [solo, joint, fine]);
   assert.deepEqual(v.map((x) => x.passed), [false, false, true]);
-  assert.deepEqual(v.map((x) => x.runs.length), [5, 9, 9]);
+  assert.deepEqual(v.map((x) => x.runs.length), [5, 3, 9]);
 });
 
-test("a tester that skips a part is asked again, not counted as wrong", async () => {
-  const q = make("skip");
-  let calls = 0;
-  const llm: Llm = { json: async () => (calls++, { answers: [{ question: 1, parts: [] }] }) };
-  await assert.rejects(testQuestions(llm, [q]), /unanswered/);
-  assert.equal(calls, 1);
+test("a tester that gives no usable answer fails the question instead of counting as wrong", async () => {
+  for (const reply of [{ answers: [{ id: "1.p1", value: [] }] }, { parts: [] }, {}]) {
+    const llm: Llm = { json: async (r) => (r.purpose === "test AB" ? { answers: good.parts.map((p) => ({ id: `1.${p.id}`, value: p.key })) } : reply) };
+    const [v] = await testQuestions(llm, [make("skip")]);
+    assert.equal(v!.passed, false);
+    assert.match(v!.reason, /could not answer/);
+  }
 });
 
 test("rejected questions are rewritten with the reason, then dropped after three rewrites", async () => {
@@ -125,7 +127,7 @@ test("a batch that does not fit is split", async () => {
   const f = fake(() => good, (_, side) => side === "AB");
   f.know(...qs);
   const llm: Llm = { json: async (r) => { if ((r.user.match(/^Question/gm) ?? []).length > 1) throw new TooLargeError(); return f.llm.json(r); } };
-  assert.ok((await testQuestions(llm, qs, 1)).every((v) => v.passed));
+  assert.ok((await testQuestions(llm, qs, { rounds: 1 })).every((v) => v.passed));
 });
 
 test("text: repeated headers, page numbers and hyphenation go; the topic's passage is kept", () => {
@@ -138,10 +140,12 @@ test("text: repeated headers, page numbers and hyphenation go; the topic's passa
 });
 
 test("client: waits out a short limit, splits cut answers, falls back on a long one", async () => {
+  const rescued = { error: { code: "json_validate_failed", failed_generation: '{"kind":"concept"}' } };
   const replies: [number, Record<string, string>, unknown][] = [
     [429, { "retry-after": "0" }, {}],
     [200, {}, { choices: [{ finish_reason: "stop", message: { content: '{"ok":1}' } }], usage: { prompt_tokens: 9, completion_tokens: 2 } }],
     [200, {}, { choices: [{ finish_reason: "length", message: { content: "{" } }] }],
+    [400, {}, rescued],
     [429, { "retry-after": "3600" }, {}],
   ];
   const server = createServer((_, res) => { const [s, h, b] = replies.shift()!; res.writeHead(s, h).end(JSON.stringify(b)); }).listen(0);
@@ -151,7 +155,52 @@ test("client: waits out a short limit, splits cut answers, falls back on a long 
   assert.deepEqual(await llm.json(req), { ok: 1 });
   assert.equal(llm.usage[0]!.input, 9);
   await assert.rejects(llm.json(req), TooLargeError);
+  assert.deepEqual(await llm.json(req), { kind: "concept" }, "an answer with a field missing is still handed over");
   assert.equal(await new FallbackLlm([llm, { json: async () => "second" }]).json(req), "second");
   await assert.rejects(new FallbackLlm([{ json: async () => { throw new QuotaError(); } }]).json(req), QuotaError);
   server.close();
+});
+
+test("solvers holding both cards settle the key: unanimous corrects it, split rejects it", async () => {
+  const wrong = make("wrong key"), split = make("split");
+  wrong.parts = wrong.parts.map((p) => ({ ...p, key: ["7"] }));
+  let n = 0;
+  const llm: Llm = {
+    async json(req) {
+      const joint = req.purpose === "test AB";
+      if (joint) n++;
+      return { answers: [...req.user.matchAll(/^Question (\d+): (.*)$/gm)].flatMap(([, i, prompt]) => good.parts.map((p) => ({ id: `${i}.${p.id}`, value: !joint ? ["0"] : prompt === "split" && n === 2 ? ["5"] : p.key }))) };
+    },
+  };
+  const [a, b] = await testQuestions(llm, [wrong, split], { settleKey: true });
+  assert.ok(a!.passed && a!.keyChanged);
+  assert.deepEqual(a!.question.parts.map((p) => p.key), good.parts.map((p) => p.key));
+  assert.ok(a!.runs.filter((r) => r.side === "AB").every((r) => r.share === 1));
+  assert.ok(!b!.passed);
+  assert.match(b!.reason, /disagree/);
+});
+
+test("formulas: arithmetic and comparison only", () => {
+  const cases: [string, number | boolean | null][] = [["((90-120)/((90+120)/2))/((12000-10000)/((12000+10000)/2))", -11 / 7], ["90*(12000-6000) > 120*(10000-6000)", true], ["-3 − 2 × 2", -7], ["8 / 0", null], ["2 +", null], ["alert(1)", null], ["1 < 2 < 3", null]];
+  for (const [f, v] of cases) { const got = evaluate(f); typeof v === "number" ? assert.ok(Math.abs((got as number) - v) < 1e-9, f) : assert.equal(got, v, f); }
+});
+
+test("a formula question gets its key from code, and must draw on both cards", () => {
+  const draft = { cardA: [{ text: "Harga Rp10.000 per gelas.", twist: false }], cardB: [{ text: "Terjual 120 gelas.", twist: false }, { text: "Setiap 10 gelas, satu gratis.", twist: true }], prompt: "Berapa omzetnya?", parts: [{ label: "Omzet", type: "number" as const, formula: "10000 * (120 - 120/10)", decimals: 0 }] };
+  const ok = fromFormulas(draft, "calculation");
+  assert.deepEqual([ok.problems, ok.question.parts[0]!.key], [[], ["1080000"]]);
+  const alone = fromFormulas({ ...draft, cardB: [{ text: "Buka setiap hari.", twist: false }], parts: [{ ...draft.parts[0]!, formula: "10000 * 7" }] }, "calculation");
+  assert.equal(alone.problems.length, 2);
+  assert.match(alone.problems.join(" "), /uses 7.*needs nothing from card B/);
+});
+
+test("a sorting question builds both cards and the key from its items", () => {
+  const item = (name: string, card: "A" | "B", usuallyBelongs: boolean, belongsHere: boolean) => ({ name, card, fact: `${name} begini.`, usuallyBelongs, belongsHere });
+  const items = [item("Kasir", "A", true, false), item("Internet", "A", true, true), item("Sewa", "B", true, false), item("Listrik", "B", false, true)];
+  const { question, problems } = fromSort({ prompt: "Mana biaya tetap?", label: "Biaya tetap", items });
+  assert.deepEqual(problems, []);
+  assert.deepEqual(question.parts[0]!.key, ["Internet", "Listrik"]);
+  assert.deepEqual(question.parts[0]!.options, ["Internet", "Kasir", "Listrik", "Sewa"]);
+  assert.ok(question.cardA.every((f) => !question.cardB.some((g) => g.text === f.text)));
+  assert.match(fromSort({ prompt: "x", items: items.map((i) => ({ ...i, usuallyBelongs: i.belongsHere })) }).problems.join(), /no unusual item/);
 });

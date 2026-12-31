@@ -13,11 +13,17 @@ export interface Llm { json(req: LlmRequest): Promise<unknown> }
 /** The answer did not fit: callers should retry with a smaller batch. */
 export class TooLargeError extends Error {}
 /** The quota will not recover soon (usually the daily limit). */
-export class QuotaError extends Error {}
+export class QuotaError extends Error {
+  readonly retryAfter: number;
+  constructor(message = "", retryAfter = 3600) {
+    super(message);
+    this.retryAfter = retryAfter;
+  }
+}
 
 export interface Usage { purpose: string; model: string; input: number; cached: number; output: number; ms: number }
 
-export interface ProviderConfig { name: string; url: string; apiKey: string; model: string }
+export interface ProviderConfig { name: string; url: string; apiKey: string; model: string; /** Overrides the effort of every request. */ effort?: LlmRequest["effort"] }
 
 export function providersFromEnv(env: NodeJS.ProcessEnv = process.env): ProviderConfig[] {
   const list: ProviderConfig[] = [];
@@ -55,11 +61,12 @@ export class ChatLlm implements Llm {
           body: JSON.stringify({
             model,
             // The fixed instructions come first so the provider can cache them.
-            messages: [{ role: "system", content: req.system }, { role: "user", content: req.user }],
+            messages: [{ role: "system", content: gptOss ? req.system : `${req.system}\n\nReply with one JSON object that matches this schema, and nothing else:\n${JSON.stringify(req.schema)}` }, { role: "user", content: req.user }],
             // Only the gpt-oss models take effort levels and strict schemas.
-            ...(gptOss ? { reasoning_effort: req.effort } : { reasoning_format: "hidden" }),
-            max_completion_tokens: req.maxTokens,
-            response_format: { type: "json_schema", json_schema: { name: req.schemaName, strict: gptOss, schema: req.schema } },
+            ...(gptOss ? { reasoning_effort: this.config.effort ?? req.effort } : { reasoning_format: "parsed" }),
+            // The others do not think first, so they need far less room.
+            max_completion_tokens: gptOss ? req.maxTokens : Math.min(req.maxTokens, 1800),
+            response_format: gptOss ? { type: "json_schema", json_schema: { name: req.schemaName, strict: true, schema: req.schema } } : { type: "json_object" },
           }),
         });
       } catch (e) {
@@ -73,13 +80,20 @@ export class ChatLlm implements Llm {
         if (res.status === 413) throw new TooLargeError(body.slice(0, 300));
         if (res.status === 429) {
           const after = Number(res.headers.get("retry-after") ?? 15);
-          if (after > this.maxWaitSeconds || attempt >= 8) throw new QuotaError(`${name}: ${body.slice(0, 300)}`);
+          if (after > this.maxWaitSeconds || attempt >= 8) throw new QuotaError(`${name}: ${body.slice(0, 300)}`, after);
           await this.wait(after + 1);
           continue;
         }
-        // Groq answers this when the output does not fit the schema, most often because
-        // reasoning used up the token limit. Repeating it as is only burns quota.
-        if (body.includes("json_validate_failed")) throw new TooLargeError(body.slice(0, 300));
+        // Groq answers this when the output does not fit the schema. Often one field is missing
+        // and the rest is fine, so hand it over: our own checks run on it anyway. When it is
+        // empty, reasoning used up the token limit, and repeating it as is only burns quota.
+        if (body.includes("json_validate_failed")) {
+          try {
+            const rescued = JSON.parse(JSON.parse(body).error.failed_generation);
+            if (rescued && typeof rescued === "object") return rescued;
+          } catch { /* not JSON either */ }
+          throw new TooLargeError(body.slice(0, 300));
+        }
         if (res.status >= 500 && attempt < 4) {
           await this.wait(attempt);
           continue;
@@ -113,12 +127,15 @@ export class FallbackLlm implements Llm {
     this.rest = [...llms];
   }
   async json(req: LlmRequest): Promise<unknown> {
+    let soonest = Infinity;
     for (;;) {
       const current = this.rest[0]!;
       try {
         return await current.json(req);
       } catch (e) {
-        if (!(e instanceof QuotaError) || this.rest.length === 1) throw e;
+        if (!(e instanceof QuotaError)) throw e;
+        soonest = Math.min(soonest, e.retryAfter);
+        if (this.rest.length === 1) throw new QuotaError(e.message, soonest);
         if (this.rest[0] === current) this.rest.shift();
       }
     }

@@ -38,7 +38,7 @@ try {
     // "demo" checks that a translation of the ready-made questions still needs both cards.
     const all = command === "demo" ? demoSession.items.map((item) => { const l = localize(item, values.lang as Lang); return { name: `${values.lang} ${l.concept.name}`, shouldPass: true, question: l.question }; }) : calibration;
     const picked = all.filter((c) => c.name.includes(values.only));
-    const verdicts = await testQuestions(llm, picked.map((c) => c.question), rounds);
+    const verdicts = await testQuestions(llm, picked.map((c) => c.question), { rounds });
     const rows = picked.map((c, i) => ({ name: c.name, expected: c.shouldPass, ...verdicts[i]! }));
     for (const r of rows) console.log(`${r.expected === r.passed ? "agrees   " : "DISAGREES"} ${r.name}: expected ${r.expected ? "pass" : "fail"}, got ${r.passed ? "pass" : "fail"} | ${show(r.runs)}${r.reason ? ` | ${r.reason}` : ""}`);
     failed = rows.some((r) => r.expected !== r.passed);

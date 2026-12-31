@@ -1,11 +1,14 @@
 import type { Room } from "./room.ts";
 
+export interface Row { code: string; createdAt: number }
+
+/** Rooms, and the other small records that live beside them under a code of their own. */
 export interface Store {
-  get(code: string): Promise<{ room: Room; version: number } | null>;
+  get<T extends Row = Room>(code: string): Promise<{ room: T; version: number } | null>;
   /** False if the code is taken. */
-  insert(room: Room): Promise<boolean>;
+  insert(room: Row): Promise<boolean>;
   /** Saves only over the version that was read; false means someone else saved first. */
-  update(room: Room, version: number): Promise<boolean>;
+  update(room: Row, version: number): Promise<boolean>;
 }
 
 export const ROOM_TTL_MS = 24 * 3600_000;
@@ -13,17 +16,17 @@ export const ROOM_TTL_MS = 24 * 3600_000;
 /** Keeps rooms in this process. Good for one local server, not for serverless hosting. */
 export class MemoryStore implements Store {
   private rooms = new Map<string, { json: string; version: number; createdAt: number }>();
-  async get(code: string) {
+  async get<T extends Row = Room>(code: string) {
     const row = this.rooms.get(code);
-    return row ? { room: JSON.parse(row.json) as Room, version: row.version } : null;
+    return row ? { room: JSON.parse(row.json) as T, version: row.version } : null;
   }
-  async insert(room: Room) {
+  async insert(room: Row) {
     for (const [code, row] of this.rooms) if (room.createdAt - row.createdAt > ROOM_TTL_MS) this.rooms.delete(code);
     if (this.rooms.has(room.code)) return false;
     this.rooms.set(room.code, { json: JSON.stringify(room), version: 1, createdAt: room.createdAt });
     return true;
   }
-  async update(room: Room, version: number) {
+  async update(room: Row, version: number) {
     const row = this.rooms.get(room.code);
     if (row?.version !== version) return false;
     this.rooms.set(room.code, { json: JSON.stringify(room), version: version + 1, createdAt: room.createdAt });
@@ -54,13 +57,13 @@ export class SupabaseStore implements Store {
     if (!res.ok) throw new Error(`Supabase ${name} answered ${res.status}: ${(await res.text()).slice(0, 300)}`);
     return res.json() as Promise<T>;
   }
-  get(code: string) {
-    return this.call<{ room: Room; version: number } | null>("get", { room_code: code });
+  get<T extends Row = Room>(code: string) {
+    return this.call<{ room: T; version: number } | null>("get", { room_code: code });
   }
-  insert(room: Room) {
+  insert(room: Row) {
     return this.call<boolean>("insert", { room_code: room.code, room });
   }
-  update(room: Room, version: number) {
+  update(room: Row, version: number) {
     return this.call<boolean>("update", { room_code: room.code, room, read_version: version });
   }
 }

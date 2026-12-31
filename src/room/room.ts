@@ -12,6 +12,8 @@ export const OFFLINE_MS = 6_000;
 const HELP_IDLE_MS = [90_000, 135_000];
 const HELP_WRONG = [2, 3];
 
+export interface Making { passed: number; total: number; failed: string | null }
+
 interface Player { name: string; token: string; seenAt: number; lang: Lang }
 interface Proposal { id: number; by: Seat; answers: PartAnswer[] }
 interface Result { solved: boolean; help: number; wrong: number }
@@ -20,6 +22,8 @@ export interface Room {
   code: string;
   createdAt: number;
   session: Session;
+  /** Set while questions are being written from someone's notes. */
+  making: Making | null;
   players: Record<Seat, Player | null>;
   phase: Phase;
   /** When this screen began, so both phones can play its animation in step. */
@@ -57,7 +61,7 @@ const bothOnline = (r: Room, now: number) => online(r.players.A, now) && online(
 
 export function createRoom(code: string, session: Session, now: number): Room {
   return {
-    code, createdAt: now, session, players: { A: null, B: null }, phase: "lobby", phaseAt: now, ready: { A: false, B: false },
+    code, createdAt: now, session, making: null, players: { A: null, B: null }, phase: "lobby", phaseAt: now, ready: { A: false, B: false },
     index: 0, tickAt: now, remaining: QUESTION_MS, idle: 0, proposal: null, proposals: 0, wrong: 0, help: 0, results: [],
   };
 }
@@ -105,7 +109,7 @@ export function act(r: Room, seat: Seat, action: Action) {
   // A tap that arrives after the room moved on is dropped, not applied to the next screen.
   if (action.type === "ready") {
     if (action.phase !== r.phase || action.index !== r.index || r.phase === "question" || r.phase === "summary") return;
-    if (!r.players.A || !r.players.B) return;
+    if (!r.players.A || !r.players.B || r.making) return;
     r.ready[seat] = true;
     if (!r.ready.A || !r.ready.B) return;
     r.ready = { A: false, B: false };
@@ -154,23 +158,25 @@ export interface View {
   running: boolean;
   question?: { prompt: string; card: Fact[]; parts: ShownPart[]; proposal: Proposal | null; wrong: number; help: number; holders: Seat[] };
   reveal?: { solved: boolean; prompt: string; cardA: Fact[]; cardB: Fact[]; parts: ShownPart[]; key: PartAnswer[]; explanation: string };
+  making: Making | null;
   /** Finished rows of the concept map. */
   map: { concept: Concept; solved: boolean; help: number; wrong: number }[];
 }
 
 /** What one phone may know. The other card and the key stay on the server until the question is over. */
 export function view(r: Room, seat: Seat, now: number, lang: Lang): View {
-  const item = r.session.items[r.index]!;
-  const q = localize(item, lang).question;
-  const parts = q.parts.map(({ id, label, type, options }, i): ShownPart => ({ id, label, type, options: item.question.parts[i]!.options, optionLabels: options }));
+  const item = r.session.items[r.index];
+  const q = item && localize(item, lang).question;
+  const parts = q?.parts.map(({ id, label, type, options }, i): ShownPart => ({ id, label, type, options: item!.question.parts[i]!.options, optionLabels: options }));
   const v: View = {
     code: r.code, seat, phase: r.phase, since: Math.max(0, now - r.phaseAt), index: r.index, total: r.session.items.length,
     names: { A: r.players.A?.name ?? null, B: r.players.B?.name ?? null },
     partnerOnline: online(r.players[other(seat)], now),
-    ready: r.ready, remaining: r.remaining, running: r.phase === "question" && bothOnline(r, now),
+    ready: r.ready, making: r.making ?? null, remaining: r.remaining, running: r.phase === "question" && bothOnline(r, now),
     // The name is split across both phones, so both must draw it in one language: the left phone's.
     map: r.results.map((res, i) => ({ ...res, concept: { ...localize(r.session.items[i]!, lang).concept, name: localize(r.session.items[i]!, r.players.A?.lang ?? lang).concept.name } })),
   };
+  if (!q || !parts) return v;
   if (r.phase === "question") {
     const holds = (card: Fact[]) => card.some((f) => f.twist);
     v.question = {
@@ -181,6 +187,6 @@ export function view(r: Room, seat: Seat, now: number, lang: Lang): View {
       holders: r.help > 1 ? (["A", "B"] as const).filter((s) => holds(s === "A" ? q.cardA : q.cardB)) : [],
     };
   }
-  if (r.phase === "reveal") v.reveal = { solved: r.results.at(-1)!.solved, prompt: q.prompt, cardA: q.cardA, cardB: q.cardB, parts, key: item.question.parts.map((p, i) => ({ id: p.id, value: p.type === "number" ? q.parts[i]!.key : p.key })), explanation: q.explanation };
+  if (r.phase === "reveal") v.reveal = { solved: r.results.at(-1)!.solved, prompt: q.prompt, cardA: q.cardA, cardB: q.cardB, parts, key: item!.question.parts.map((p, i) => ({ id: p.id, value: p.type === "number" ? q.parts[i]!.key : p.key })), explanation: q.explanation };
   return v;
 }

@@ -30,6 +30,10 @@ export interface Question {
   keyFacts: string[];
   /** Sentence copied from the student's material that this question practises. */
   sourceQuote: string;
+  /** Labels for the closing picture. Written by the generator; the ready-made set has its own. */
+  name?: string;
+  leftLabel?: string;
+  rightLabel?: string;
 }
 
 export interface PartAnswer { id: string; value: string[] }
@@ -43,4 +47,11 @@ export interface Run {
   share: number;
 }
 
-export interface Verdict { passed: boolean; reason: string; runs: Run[] }
+export interface Verdict {
+  passed: boolean;
+  reason: string;
+  runs: Run[];
+  /** As tested; its key may differ from the draft if `keyChanged`. */
+  question: Question;
+  keyChanged: boolean;
+}

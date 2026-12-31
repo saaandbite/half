@@ -1,0 +1,13 @@
+Biaya dan Titik Impas
+
+Biaya tetap adalah biaya yang jumlahnya tidak berubah walaupun jumlah produksi atau penjualan berubah. Biaya variabel adalah biaya yang jumlah totalnya berubah sebanding dengan jumlah produksi atau penjualan. Penggolongan ini ditentukan oleh cara biaya itu ditagih, bukan oleh nama biayanya.
+
+Margin kontribusi per unit adalah harga jual per unit dikurangi biaya variabel per unit. Margin kontribusi dipakai lebih dulu untuk menutup biaya tetap, dan sisanya menjadi laba.
+
+Titik impas adalah jumlah penjualan ketika laba sama dengan nol. Titik impas dalam unit dihitung dengan membagi biaya tetap dengan margin kontribusi per unit. Jika biaya variabel per unit naik, margin mengecil dan titik impas naik.
+
+Laba dihitung dengan mengalikan margin kontribusi per unit dengan jumlah unit terjual, lalu dikurangi biaya tetap. Potongan harga menurunkan margin per unit, sehingga jumlah yang harus dijual untuk mencapai laba yang sama menjadi lebih banyak.
+
+Biaya hangus adalah biaya yang sudah dikeluarkan dan tidak dapat diperoleh kembali. Biaya hangus tidak boleh memengaruhi keputusan berikutnya. Biaya peluang adalah manfaat dari pilihan terbaik yang dilepaskan.
+
+Anggaran kas disusun per periode. Saldo akhir suatu periode sama dengan saldo awal ditambah penerimaan dan dikurangi pengeluaran, lalu menjadi saldo awal periode berikutnya. Penjualan kredit baru menjadi penerimaan ketika uangnya diterima.

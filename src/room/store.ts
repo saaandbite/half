@@ -1,0 +1,32 @@
+import type { Room } from "./room.ts";
+
+export interface Store {
+  get(code: string): Promise<{ room: Room; version: number } | null>;
+  /** False if the code is taken. */
+  insert(room: Room): Promise<boolean>;
+  /** Saves only over the version that was read; false means someone else saved first. */
+  update(room: Room, version: number): Promise<boolean>;
+}
+
+export const ROOM_TTL_MS = 24 * 3600_000;
+
+/** Keeps rooms in this process. Good for one local server, not for serverless hosting. */
+export class MemoryStore implements Store {
+  private rooms = new Map<string, { json: string; version: number; createdAt: number }>();
+  async get(code: string) {
+    const row = this.rooms.get(code);
+    return row ? { room: JSON.parse(row.json) as Room, version: row.version } : null;
+  }
+  async insert(room: Room) {
+    for (const [code, row] of this.rooms) if (room.createdAt - row.createdAt > ROOM_TTL_MS) this.rooms.delete(code);
+    if (this.rooms.has(room.code)) return false;
+    this.rooms.set(room.code, { json: JSON.stringify(room), version: 1, createdAt: room.createdAt });
+    return true;
+  }
+  async update(room: Room, version: number) {
+    const row = this.rooms.get(room.code);
+    if (row?.version !== version) return false;
+    this.rooms.set(room.code, { json: JSON.stringify(room), version: version + 1, createdAt: room.createdAt });
+    return true;
+  }
+}

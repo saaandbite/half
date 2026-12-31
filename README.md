@@ -2,7 +2,26 @@
 
 HALF splits your own lecture notes across two phones, so the lesson only works when you sit down together.
 
-Built for Cosmo Hacks, College+ division. **Status:** the question pipeline is a prototype; the two-phone app is not built yet.
+Built for Cosmo Hacks, College+ division. **Status:** two phones can play a full session with three ready-made questions. Questions from your own notes still come from a separate command-line prototype.
+
+## Play it on two phones
+
+```
+npm install
+npm run build && npm run preview
+```
+
+Open the *Network* address it prints on two phones on the same wifi. One starts a session, the other scans the code.
+
+## How a session works
+
+- **The server decides.** A phone only receives its own card. The other card and the key are sent when the question is over (`src/room/room.ts`).
+- **Two people lock an answer.** One suggests, the other agrees or changes it. Agreeing to a suggestion that was just replaced does nothing.
+- **Help comes in steps** after 90 seconds without a suggestion or two wrong answers, and never gives the answer to one person.
+- **The clock only runs while both phones are connected.** Scanning the code again returns to the same question.
+- **The concept map is one drawing cut at the seam**, so its names are readable only with the phones side by side.
+
+Phones ask the server for changes every 0.8 seconds. Rooms live in the server's memory for now, so they are lost when it restarts.
 
 ## How the question pipeline works
 
@@ -22,7 +41,8 @@ Needs Node 22.18 or newer.
 
 ```
 npm install
-npm test
+npm test                     # rules and pipeline, no key needed
+node e2e/two-phones.mjs      # full session in two browsers, needs Playwright and `npm run dev`
 GROQ_API_KEY=... npm run half -- calibrate
 GROQ_API_KEY=... npm run half -- make data/normalisasi.txt --topic "2NF" --count 5
 ```

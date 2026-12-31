@@ -1,0 +1,41 @@
+@import "tailwindcss";
+@import "@fontsource-variable/bricolage-grotesque";
+
+@theme {
+  --font-sans: "Bricolage Grotesque Variable", system-ui, sans-serif;
+  /* Two inks and what they make when printed over each other. */
+  --color-coral: #ff7452;
+  --color-azure: #56b9f2;
+  --color-both: #28123a;
+  --color-sheet: #fbfaff;
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body { background: var(--color-both); color: var(--color-both); font-optical-sizing: auto; overscroll-behavior: none; }
+  button, input { font: inherit; }
+  button { cursor: pointer; touch-action: manipulation; }
+  :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+}
+
+[data-seat="A"] { --mine: var(--color-coral); --theirs: var(--color-azure); }
+[data-seat="B"] { --mine: var(--color-azure); --theirs: var(--color-coral); }
+
+@utility bg-mine { background-color: var(--mine); }
+@utility bg-theirs { background-color: var(--theirs); }
+@utility text-mine { color: var(--mine); }
+@utility text-theirs { color: var(--theirs); }
+
+/* The partner's ink floods in from the edge where the phones meet. */
+@keyframes flood { from { clip-path: inset(var(--from)); } to { clip-path: inset(0); } }
+[data-seat="A"] .flood { --from: 0 0 0 100%; }
+[data-seat="B"] .flood { --from: 0 100% 0 0; }
+.flood { animation: flood 0.7s cubic-bezier(0.7, 0, 0.2, 1) both; }
+.flood-late { animation-delay: 0.28s; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+.rise { animation: rise 0.45s 0.75s both; }
+.rise-now { animation: rise 0.3s both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .flood, .rise, .rise-now { animation: none; }
+}

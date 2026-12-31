@@ -7,15 +7,29 @@
     "node": ">=22.18"
   },
   "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host",
     "test": "node --test 'test/*.test.ts'",
     "typecheck": "tsc --noEmit",
     "half": "node src/cli.ts"
   },
   "dependencies": {
-    "pdfjs-dist": "^6.5.438"
+    "@fontsource-variable/bricolage-grotesque": "^6.0.3",
+    "pdfjs-dist": "^6.5.438",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",
-    "typescript": "^7.1.2"
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
   }
 }

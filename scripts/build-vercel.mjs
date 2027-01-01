@@ -9,11 +9,11 @@ await build();
 cpSync("dist", `${out}/static`, { recursive: true });
 
 // Everything in static is public. Stop the deploy if a secret, or anything shaped like one, got in.
-const secrets = Object.entries(process.env).filter(([k, v]) => /^(GROQ|CLOUDFLARE|HALF).*(KEY|TOKEN)$/.test(k) && v && v.length > 10).map(([, v]) => v);
+const secrets = Object.entries(process.env).filter(([k, v]) => /^(GROQ|GEMINI|CLOUDFLARE|HALF).*(KEY|TOKEN)$/.test(k) && v && v.length > 10).map(([, v]) => v);
 for (const f of readdirSync(`${out}/static`, { recursive: true, withFileTypes: true })) {
   if (!f.isFile() || !/\.(js|css|html|map|json|svg)$/.test(f.name)) continue;
   const text = readFileSync(`${f.parentPath}/${f.name}`, "utf8");
-  if (secrets.some((s) => text.includes(s)) || /\bgsk_[A-Za-z0-9]{20,}|\bsb_secret_[A-Za-z0-9_-]{10,}/.test(text)) throw new Error(`${f.name} contains a secret key. Nothing was deployed.`);
+  if (secrets.some((s) => text.includes(s)) || /\bgsk_[A-Za-z0-9]{20,}|\bAIza[A-Za-z0-9_-]{30,}|\bsb_secret_[A-Za-z0-9_-]{10,}/.test(text)) throw new Error(`${f.name} contains a secret key. Nothing was deployed.`);
 }
 
 const fn = `${out}/functions/api.func`;

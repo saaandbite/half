@@ -102,3 +102,13 @@ test("limits: too little text, strangers, two steps at once, five jobs a day per
   a.skip(24 * 3600_000);
   assert.equal((await a.start()).status, 201);
 });
+
+test("the students' notes only ever reach the writer, never a tester", async () => {
+  const m = models(), a = app(m);
+  const { token, job } = (await a.start()).body;
+  for (let i = 0; i < 12; i++) await a.call("POST", `make/${job}/step`, token);
+  const tests = m.calls.filter((c) => c.purpose.startsWith("test"));
+  assert.ok(tests.length > 0);
+  assert.ok(tests.every((c) => !`${c.system}${c.user}`.includes("walaupun penjualan berubah")));
+  assert.ok(m.calls.some((c) => c.user.includes("walaupun penjualan berubah")));
+});

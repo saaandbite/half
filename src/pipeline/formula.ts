@@ -1,6 +1,6 @@
 /** Evaluates the small formulas the writer gives for number and yes/no answers. No names, no calls, only arithmetic. */
 export function evaluate(source: string): number | boolean | null {
-  const tokens = source.replace(/[−–]/g, "-").replace(/[×x]/g, "*").replace(/÷/g, "/").match(/\d+(?:\.\d+)?|>=|<=|[-+*/()<>]|\S/g) ?? [];
+  const tokens = source.replace(/[−–]/g, "-").replace(/[×x]/g, "*").replace(/÷/g, "/").match(/\d+(?:\.\d+)?|>=|<=|[-+*/^()<>]|\S/g) ?? [];
   let at = 0;
   const fail = (): never => { throw new Error("formula"); };
   const atom = (): number => {
@@ -12,9 +12,15 @@ export function evaluate(source: string): number | boolean | null {
     }
     return /^\d/.test(t) ? Number(t) : fail();
   };
+  const power = (): number => {
+    const base = atom();
+    if (tokens[at] !== "^") return base;
+    at++;
+    return base ** power();
+  };
   const product = (): number => {
-    let v = atom();
-    while (tokens[at] === "*" || tokens[at] === "/") v = tokens[at++] === "*" ? v * atom() : v / atom();
+    let v = power();
+    while (tokens[at] === "*" || tokens[at] === "/") v = tokens[at++] === "*" ? v * power() : v / power();
     return v;
   };
   const sum = (): number => {

@@ -1,0 +1,11 @@
+Enzim dan Laju Reaksi
+
+Enzim adalah protein yang mempercepat reaksi kimia di dalam sel tanpa ikut habis bereaksi. Setiap enzim bekerja pada substrat tertentu karena bentuk sisi aktifnya hanya cocok dengan substrat itu.
+
+Laju reaksi enzim dipengaruhi suhu. Selama belum melewati suhu optimum, kenaikan suhu 10 derajat Celsius kira-kira menggandakan laju reaksi. Di atas suhu optimum, struktur enzim rusak atau terdenaturasi sehingga laju turun tajam dan tidak pulih walaupun suhu diturunkan lagi.
+
+Inhibitor kompetitif menempati sisi aktif dan bersaing dengan substrat, sehingga pengaruhnya berkurang jika konsentrasi substrat dinaikkan. Inhibitor nonkompetitif menempel di tempat lain dan mengubah bentuk enzim, sehingga menambah substrat tidak menghilangkan pengaruhnya.
+
+Kofaktor adalah komponen bukan protein yang dibutuhkan sebagian enzim agar dapat bekerja, misalnya ion logam. Koenzim adalah kofaktor yang berupa molekul organik, misalnya turunan vitamin.
+
+Jumlah produk yang terbentuk sama dengan laju reaksi dikalikan waktu, selama substrat belum habis. Ketika substrat habis, tidak ada lagi produk yang terbentuk walaupun enzimnya masih aktif.

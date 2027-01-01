@@ -61,6 +61,7 @@ const COMMON = `You write one question for HALF, a study game for two students s
 The question is accepted only if a top student holding one card still gets it wrong, and the same student holding both cards always gets it right.
 
 Always
+- Every fact is about the invented case. Never state something about the real world that the material does not say.
 - Invent a small everyday case (a shop, a campus, a clinic, a game) that practises one idea from the material. Prefer simple cases that you can solve with certainty.
 - The prompt sets the scene and asks. It contains no numbers and none of the facts, and it never hints that something is unusual.
 - Each fact is one short sentence that can be read aloud and understood in only one way.
@@ -75,6 +76,7 @@ This is a sorting question: "which of these belong to X here?", where X is an id
 - usuallyBelongs: would a student who only sees the item's name expect it to belong? belongsHere: does it belong, given its fact and the definition in the material?
 - On EACH card at least one item must be unusual: belongsHere differs from usuallyBelongs because of its fact. The other items behave as usual.
 - 2 to 4 of the 6 items belong here.
+- Items are made-up, particular things of this case, so their facts cannot be false in the real world: "Rina's tube", "the morning batch", "the shop's rent". Never claim anything about a real substance, species, person, company or event, and never name items by letter or number.
 - The prompt names the case and X, never the unusual items.
 
 Example from another subject
@@ -85,8 +87,8 @@ const COMPUTE = `${COMMON}
 This is a question with numbers.
 - Each card has 2 or 3 facts. The two cards hold different numbers, and the answer needs numbers from both. No number appears on both cards.
 - At least one fact is a twist (twist: true): an unusual rule or event that changes the calculation, so the routine calculation gives a wrong result. Everything else is routine.
-- 2 parts. Each has a formula: plain arithmetic with the numbers exactly as they stand on the cards, only digits, + - * / and brackets, decimal point, no thousands separators. For yesno the formula compares two such expressions with > or <. Code computes the answer, so the formula must already include the effect of the twist.
-- The first part is a number that needs both cards. At most one part is yesno. decimals is 0 when the result is whole.
+- 2 parts. Each has a formula: plain arithmetic with the numbers exactly as they stand on the cards, only digits, + - * / ^ and brackets. Write 2*2*2 or 2^3 rather than a result you worked out, decimal point, no thousands separators. For yesno the formula compares two such expressions with > or <. Code computes the answer, so the formula must already include the effect of the twist.
+- The first part is a number whose formula contains at least one number from card A and one from card B. At most one part is yesno. decimals is 0 when the result is whole.
 - The label says exactly what to give, with the unit. A solver with both cards must be able to reach the formula from the facts and the material alone.
 
 Example from another subject

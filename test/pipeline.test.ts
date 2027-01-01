@@ -21,7 +21,7 @@ function fake(question: () => Question, right: (q: Question, side: string, call:
   const llm: Llm = {
     async json(req) {
       calls.push(req);
-      if (req.purpose === "generate") { const q = question(); return { ...q, parts: q.parts.map((p, i) => ({ label: p.label, type: "number", formula: ["1001 + 200 + 300", "100"][i], decimals: 0 })) }; }
+      if (req.purpose === "generate") { const q = question(); return { ...q, cardB: [...q.cardB, { text: "Jedanya 5 detik." }], parts: q.parts.map((p, i) => ({ label: p.label, type: "number", formula: ["1001 + 200 + 300 + 5 - 5", "100"][i], decimals: 0 })) }; }
       const asked = [...req.user.matchAll(/^Question (\d+): (.*)$/gm)];
       return {
         answers: asked.flatMap(([, n, prompt]) => {
@@ -181,7 +181,7 @@ test("solvers holding both cards settle the key: unanimous corrects it, split re
 });
 
 test("formulas: arithmetic and comparison only", () => {
-  const cases: [string, number | boolean | null][] = [["((90-120)/((90+120)/2))/((12000-10000)/((12000+10000)/2))", -11 / 7], ["90*(12000-6000) > 120*(10000-6000)", true], ["-3 − 2 × 2", -7], ["8 / 0", null], ["2 +", null], ["alert(1)", null], ["1 < 2 < 3", null]];
+  const cases: [string, number | boolean | null][] = [["((90-120)/((90+120)/2))/((12000-10000)/((12000+10000)/2))", -11 / 7], ["90*(12000-6000) > 120*(10000-6000)", true], ["-3 − 2 × 2", -7], ["5 * 2^(20/10)", 20], ["2^3^2", 512], ["8 / 0", null], ["2 +", null], ["alert(1)", null], ["1 < 2 < 3", null]];
   for (const [f, v] of cases) { const got = evaluate(f); typeof v === "number" ? assert.ok(Math.abs((got as number) - v) < 1e-9, f) : assert.equal(got, v, f); }
 });
 
@@ -190,8 +190,7 @@ test("a formula question gets its key from code, and must draw on both cards", (
   const ok = fromFormulas(draft, "calculation");
   assert.deepEqual([ok.problems, ok.question.parts[0]!.key], [[], ["1080000"]]);
   const alone = fromFormulas({ ...draft, cardB: [{ text: "Buka setiap hari.", twist: false }], parts: [{ ...draft.parts[0]!, formula: "10000 * 7" }] }, "calculation");
-  assert.equal(alone.problems.length, 2);
-  assert.match(alone.problems.join(" "), /uses 7.*needs nothing from card B/);
+  assert.match(alone.problems.join(" "), /uses 7.*no number from card B/);
 });
 
 test("a sorting question builds both cards and the key from its items", () => {
@@ -203,4 +202,20 @@ test("a sorting question builds both cards and the key from its items", () => {
   assert.deepEqual(question.parts[0]!.options, ["Internet", "Kasir", "Listrik", "Sewa"]);
   assert.ok(question.cardA.every((f) => !question.cardB.some((g) => g.text === f.text)));
   assert.match(fromSort({ prompt: "x", items: items.map((i) => ({ ...i, usuallyBelongs: i.belongsHere })) }).problems.join(), /no unusual item/);
+});
+
+test("client: reads Gemini's wait from the message, and an outage or refused key moves on to the next provider", async () => {
+  const replies: [number, string][] = [
+    [429, '{"error":{"details":[{"quotaId":"GenerateRequestsPerMinutePerProject"},{"retryDelay":"17.5s"}]}}'],
+    [429, '{"error":{"details":[{"quotaId":"GenerateRequestsPerDayPerProject"},{"retryDelay":"9s"}]}}'],
+    [403, "{}"],
+  ];
+  const server = createServer((_, res) => { const [s, b] = replies.shift()!; res.writeHead(s).end(b); }).listen(0);
+  await new Promise((r) => server.once("listening", r));
+  const llm = new ChatLlm({ name: "gemini", url: `http://127.0.0.1:${(server.address() as { port: number }).port}`, apiKey: "x", model: "gemini-x" }, 0);
+  const req: LlmRequest = { purpose: "t", system: "", user: "", schemaName: "s", schema: {}, effort: "low", maxTokens: 9 };
+  await assert.rejects(llm.json(req), { retryAfter: 17.5 });
+  await assert.rejects(llm.json(req), { retryAfter: 3600 });
+  assert.equal(await new FallbackLlm([llm, { json: async () => "next" }]).json(req), "next");
+  server.close();
 });

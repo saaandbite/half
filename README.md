@@ -30,7 +30,7 @@ Locally, rooms live in the server's memory and phones ask for changes every 0.8 
 
 1. Run `supabase/schema.sql` in the Supabase SQL editor, then store the SHA-256 of a long random token as the file describes.
 2. Import this repository in Vercel. `vercel.json` sets the build.
-3. In Vercel, add `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `HALF_DB_TOKEN` (the token itself). Add `GROQ_API_KEY` to turn on questions from notes. Then deploy again.
+3. In Vercel, add `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `HALF_DB_TOKEN` (the token itself). Add `GROQ_API_KEY` to turn on questions from notes, and `GEMINI_API_KEY` so they do not depend on Groq's small quota for testing. Then deploy again.
 
 HALF never holds the Supabase secret key. Its token opens only its own rooms, so it can share a project with another app.
 
@@ -44,10 +44,12 @@ English, Indonesian, Chinese and Arabic (right to left), for the interface and t
 
 1. **Read on the phone.** PDF text comes from pdf.js; photos and scanned slides are read by Tesseract in the browser, one page at a time. The file itself is never uploaded.
 2. **Pick.** Plain code drops repeated headers and page numbers and keeps the passages closest to the topic.
-3. **Write.** One model (Qwen 3.8 27B) fills in a frame. For sorting questions it describes items, each on exactly one card, with an unusual one on each side. For questions with numbers it gives formulas.
-4. **Build and check in code.** Code makes the cards and works out the key, then checks that every number comes from a card and that both cards are needed. Broken drafts stop here at no cost.
-5. **Break.** Other models (gpt-oss-120b, then 20b) act as strong students. Three runs with both cards must agree, and if they agree on something other than the written key, theirs becomes the key. Then each card is tried alone three times. More than half right with one card and the question is out.
-6. **Repair.** A rejected draft goes back with the reason, at most three times.
+3. **Write.** A model on Groq fills in a frame. For sorting questions (Qwen 3.8 27B) it describes items, each on exactly one card, with an unusual one on each side. For questions with numbers (gpt-oss-120b) it gives formulas. Each stands in for the other when a free limit is reached.
+4. **Build and check in code.** Code makes the cards and works out the key, then checks that every number comes from a card or the material and that both cards are needed. Broken drafts stop here at no cost.
+5. **Break.** Different models (Gemini 3.5 and 3.1 Flash-Lite, then gpt-oss-20b) act as strong students. Three runs with both cards must agree, and if they agree on something other than the written key, theirs becomes the key. Then each card is tried alone three times. More than half right with one card and the question is out.
+6. **Repair.** A rejected draft goes back with the reason, at most three times. After two misses a question with numbers becomes a sorting question, since not every subject has numbers.
+
+Gemini's free plan lets Google use what it is sent, so Gemini only sees the invented questions. The notes go to Groq alone; a test enforces this.
 
 The work takes minutes but a web request only seconds, so a job records every AI answer and each request replays the record and adds one call (`src/room/make.ts`). The notes and the record are deleted when the questions are ready. Each address can make five sets a day.
 
@@ -69,4 +71,4 @@ Results of every run are written to `logs/`. Tests use a fake model and need no 
 
 ## Use of AI
 
-The code was written with Claude Code (Anthropic), directed by the author. The brand and artwork were made with Codex and OpenAI ImageGen; `design/ASSET_LOG.md` lists the prompts and `design/BRIEF.md` is what was asked for. The app calls Qwen 3.8 27B and gpt-oss through Groq to write and test questions. No code from before the hackathon is included.
+The code was written with Claude Code (Anthropic), directed by the author. The brand and artwork were made with Codex and OpenAI ImageGen; `design/ASSET_LOG.md` lists the prompts and `design/BRIEF.md` is what was asked for. The app calls Qwen 3.8 27B and gpt-oss through Groq to write questions, and Gemini Flash-Lite to test them. No code from before the hackathon is included.

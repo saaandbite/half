@@ -120,6 +120,7 @@ export function fromSort(d: Partial<SortDraft>): { question: Question; problems:
     if (c.length < 2) problems.push(`Card ${side} needs at least two items.`);
     if (!c.some((f) => f.twist)) problems.push(`Card ${side} has no unusual item.`);
   }
+  if (items.some((i) => /^\S+(\s+\S+)?\s+([A-Z]|\d+)$/.test(i.name))) problems.push("Give every item a telling name, such as the person or place it belongs to, not a letter or a number.");
   const key = items.filter((i) => i.belongs).map((i) => i.name);
   if (!key.length || key.length === items.length) problems.push("Some items must belong and some must not.");
   for (const i of items) if (text(d.prompt).toLowerCase().includes(i.name.toLowerCase()) && i.odd) problems.push(`The prompt names the unusual item ${i.name}.`);
@@ -138,22 +139,25 @@ export function fromSort(d: Partial<SortDraft>): { question: Question; problems:
 const numbersIn = (facts: { text: string }[]): Set<number> => new Set(facts.flatMap((f) => (f.text.replace(/\b(rp|idr|usd|rs|rm)\.?\s*(?=\d)/gi, " ").match(/(?<![\p{L}\d.,])\d[\d.,]*(?![\p{L}\d])/gu) ?? []).map((n) => parseNumber(n)!)));
 
 /** Builds a question from formulas. Code computes the key and checks that both cards feed it. */
-export function fromFormulas(d: Partial<ComputeDraft>, kind: Kind): { question: Question; problems: string[] } {
+export function fromFormulas(d: Partial<ComputeDraft>, kind: Kind, material = ""): { question: Question; problems: string[] } {
   const card = (v: unknown, side: string) => list(v).map((f, i) => ({ id: `${side}${i + 1}`, text: text(f?.text).replace(/^★\s*/, ""), twist: f?.twist === true }));
   const [cardA, cardB] = [card(d.cardA, "A"), card(d.cardB, "B")];
   const [onA, onB] = [numbersIn(cardA), numbersIn(cardB)];
+  // Constants the material teaches, such as "every 10 degrees", are common knowledge for both.
+  const taught = numbersIn([{ text: material }]);
   const problems: string[] = [];
   const parts = list(d.parts).map((p, i) => {
     const formula = text(p?.formula), value = evaluate(formula), id = `p${i + 1}`;
     // "50%" on a card may appear as 0.5 in the formula.
     const has = (on: Set<number>, n: number) => on.has(n) || (n < 1 && (on.has(Math.round(n * 1e4) / 100) || on.has(Math.round((1 - n) * 1e4) / 100)));
     const used = literals(formula).filter((n) => ![0, 1, 2, 100].includes(n) || has(onA, n) || has(onB, n));
-    const stray = used.filter((n) => !has(onA, n) && !has(onB, n));
+    const stray = used.filter((n) => !has(onA, n) && !has(onB, n) && !has(taught, n));
     if (value === null || typeof value !== (p?.type === "yesno" ? "boolean" : "number")) problems.push(`The formula of part ${i + 1} (${formula}) cannot be computed as ${p?.type}.`);
     if (stray.length) problems.push(`The formula of part ${i + 1} uses ${stray.join(", ")}, which no card mentions as a number.`);
-    // A card may also matter by saying which number counts, as in "the third one was lost".
-    if (!used.some((n) => has(onA, n) && !has(onB, n)) && !cardA.some((f) => f.twist)) problems.push(`Part ${i + 1} needs nothing from card A.`);
-    if (!used.some((n) => has(onB, n) && !has(onA, n)) && !cardB.some((f) => f.twist)) problems.push(`Part ${i + 1} needs nothing from card B.`);
+    if (stray.length) problems.push("Write formulas out from the numbers on the cards, for example 2*2*2 instead of 8.");
+    // The first part must mix both cards' numbers. Later ones may lean on a twist, as in "the third one was lost".
+    for (const [side, mine, others, cards] of [["A", onA, onB, cardA], ["B", onB, onA, cardB]] as const)
+      if (!used.some((n) => has(mine, n) && !has(others, n)) && (i === 0 || !cards.some((f) => f.twist))) problems.push(`Part ${i + 1} uses no number from card ${side}, so card ${side === "A" ? "B" : "A"} alone is enough. Move a needed number to card ${side}.`);
     const decimals = Math.min(3, Math.max(0, Number(p?.decimals) || 0));
     if (typeof value === "number" && Math.abs(value - Number(value.toFixed(decimals))) > 1e-6 && !decimals) problems.push(`The answer to part ${i + 1} is ${value}, not a whole number. Choose numbers that divide evenly, or say how to round.`);
     return typeof value === "boolean"
@@ -170,8 +174,8 @@ export function fromFormulas(d: Partial<ComputeDraft>, kind: Kind): { question: 
 }
 
 async function generate(llm: Llm, material: string, kind: Kind, avoid: string[], rejected?: Rejected): Promise<{ question: Question; problems: string[]; draft: unknown }> {
-  const draft = await llm.json({ purpose: "generate", system: writerPrompt(kind), user: generateUser(material, kind, avoid, rejected), schemaName: "question", schema: kind === "concept" ? sortSchema : computeSchema, effort: "medium", maxTokens: 3500 });
-  return { ...(kind === "concept" ? fromSort(draft as Partial<SortDraft>) : fromFormulas(draft as Partial<ComputeDraft>, kind)), draft };
+  const draft = await llm.json({ purpose: "generate", system: writerPrompt(kind), user: generateUser(material, kind, avoid, rejected), schemaName: kind === "concept" ? "sort" : "compute", schema: kind === "concept" ? sortSchema : computeSchema, effort: "medium", maxTokens: 5000 });
+  return { ...(kind === "concept" ? fromSort(draft as Partial<SortDraft>) : fromFormulas(draft as Partial<ComputeDraft>, kind, material)), draft };
 }
 
 export interface PipelineOptions {
@@ -193,7 +197,9 @@ export async function buildSession(llm: Llm, material: string, { kinds, writer =
       const avoid = [...accepted.values(), ...drafts.map((d) => d.q)].map((q) => q.prompt);
       let made: Awaited<ReturnType<typeof generate>>;
       try {
-        made = await generate(writer, material, kinds[slot]!, avoid, feedback.get(slot));
+        // Not every subject has numbers in it. After two misses, ask for a sorting question instead.
+        const kind = attempt > 2 ? "concept" : kinds[slot]!;
+        made = await generate(writer, material, kind, avoid, attempt === 3 && kinds[slot] !== "concept" ? undefined : feedback.get(slot));
       } catch (e) {
         if (!(e instanceof TooLargeError)) throw e;
         onEvent({ type: "missing", slot, attempt });

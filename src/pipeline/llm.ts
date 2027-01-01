@@ -12,7 +12,7 @@ export interface Llm { json(req: LlmRequest): Promise<unknown> }
 
 /** The answer did not fit: callers should retry with a smaller batch. */
 export class TooLargeError extends Error {}
-/** The quota will not recover soon (usually the daily limit). */
+/** This provider cannot help for `retryAfter` seconds: a limit, an outage or a refused key. */
 export class QuotaError extends Error {
   readonly retryAfter: number;
   constructor(message = "", retryAfter = 3600) {
@@ -23,7 +23,7 @@ export class QuotaError extends Error {
 
 export interface Usage { purpose: string; model: string; input: number; cached: number; output: number; ms: number }
 
-export interface ProviderConfig { name: string; url: string; apiKey: string; model: string; /** Overrides the effort of every request. */ effort?: LlmRequest["effort"] }
+export interface ProviderConfig { name: string; url: string; apiKey: string; model: string; /** Overrides the effort of every request. */ effort?: LlmRequest["effort"]; /** Raises the token limit of every request, for models that think at length on a roomy quota. */ minTokens?: number }
 
 export function providersFromEnv(env: NodeJS.ProcessEnv = process.env): ProviderConfig[] {
   const list: ProviderConfig[] = [];
@@ -49,7 +49,8 @@ export class ChatLlm implements Llm {
 
   async json(req: LlmRequest): Promise<unknown> {
     const { name, url, apiKey, model } = this.config;
-    const gptOss = model.includes("gpt-oss");
+    // These think before they answer and follow a schema; the rest get the schema in words.
+    const thinks = /gpt-oss|gemini/.test(model);
     for (let attempt = 1; ; attempt++) {
       const start = Date.now();
       let res: Response;
@@ -61,16 +62,15 @@ export class ChatLlm implements Llm {
           body: JSON.stringify({
             model,
             // The fixed instructions come first so the provider can cache them.
-            messages: [{ role: "system", content: gptOss ? req.system : `${req.system}\n\nReply with one JSON object that matches this schema, and nothing else:\n${JSON.stringify(req.schema)}` }, { role: "user", content: req.user }],
-            // Only the gpt-oss models take effort levels and strict schemas.
-            ...(gptOss ? { reasoning_effort: this.config.effort ?? req.effort } : { reasoning_format: "parsed" }),
+            messages: [{ role: "system", content: thinks ? req.system : `${req.system}\n\nReply with one JSON object that matches this schema, and nothing else:\n${JSON.stringify(req.schema)}` }, { role: "user", content: req.user }],
+            ...(thinks ? { reasoning_effort: this.config.effort ?? req.effort } : { reasoning_format: "parsed" }),
             // The others do not think first, so they need far less room.
-            max_completion_tokens: gptOss ? req.maxTokens : Math.min(req.maxTokens, 1200),
-            response_format: gptOss ? { type: "json_schema", json_schema: { name: req.schemaName, strict: true, schema: req.schema } } : { type: "json_object" },
+            max_completion_tokens: thinks ? Math.max(req.maxTokens, this.config.minTokens ?? 0) : Math.min(req.maxTokens, 1200),
+            response_format: thinks ? { type: "json_schema", json_schema: { name: req.schemaName, strict: true, schema: req.schema } } : { type: "json_object" },
           }),
         });
       } catch (e) {
-        if (attempt >= 4) throw e;
+        if (attempt >= 3) throw new QuotaError(`${name} ${model} could not be reached: ${e instanceof Error ? e.message : e}`, 30);
         await this.wait(2 ** attempt);
         continue;
       }
@@ -79,7 +79,8 @@ export class ChatLlm implements Llm {
         const body = await res.text();
         if (res.status === 413) throw new TooLargeError(body.slice(0, 300));
         if (res.status === 429) {
-          const after = Number(res.headers.get("retry-after") ?? 15);
+          // Groq says when in a header, Gemini inside the message.
+          const after = Number(res.headers.get("retry-after") ?? (/PerDay/i.test(body) ? 3600 : (body.match(/"retryDelay":\s*"([\d.]+)s"/)?.[1] ?? 15)));
           if (after > this.maxWaitSeconds || attempt >= 8) throw new QuotaError(`${name}: ${body.slice(0, 300)}`, after);
           await this.wait(after + 1);
           continue;
@@ -98,7 +99,8 @@ export class ChatLlm implements Llm {
           await this.wait(attempt);
           continue;
         }
-        throw new Error(`${name} answered ${res.status}: ${body.slice(0, 500)}`);
+        // Down, misconfigured or refused: another provider may still do it.
+        throw new QuotaError(`${name} ${model} answered ${res.status}: ${body.slice(0, 400)}`, res.status >= 500 ? 30 : 3600);
       }
       const data = (await res.json()) as any;
       const u = data.usage ?? {};

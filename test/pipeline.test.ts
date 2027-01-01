@@ -7,7 +7,7 @@ import { evaluate } from "../src/pipeline/formula.ts";
 import { buildSession, fromFormulas, fromSort, testQuestions } from "../src/pipeline/pipeline.ts";
 import { testUser } from "../src/pipeline/prompts.ts";
 import { isCorrect, parseNumber } from "../src/pipeline/score.ts";
-import { cleanPages, selectPassages } from "../src/pipeline/text.ts";
+import { cleanPages, languageOf, selectPassages } from "../src/pipeline/text.ts";
 import type { Part, Question } from "../src/pipeline/types.ts";
 import { validateQuestion } from "../src/pipeline/validate.ts";
 
@@ -218,4 +218,14 @@ test("client: reads Gemini's wait from the message, and an outage or refused key
   await assert.rejects(llm.json(req), { retryAfter: 3600 });
   assert.equal(await new FallbackLlm([llm, { json: async () => "next" }]).json(req), "next");
   server.close();
+});
+
+test("a question in another language than the notes is sent back", () => {
+  const notes = "An enzyme is a protein that speeds up a reaction in the cell. It works on a substrate that fits the active site, and it is not used up by the reaction.";
+  assert.equal(languageOf(notes), "English");
+  assert.equal(languageOf("Enzim adalah protein yang mempercepat reaksi di dalam sel dan tidak habis dipakai oleh reaksi itu."), "Indonesian");
+  assert.equal(languageOf("酶是一种蛋白质,可以加快细胞中的化学反应。"), "Chinese");
+  assert.equal(languageOf("الإنزيم بروتين يسرّع التفاعل داخل الخلية."), "Arabic");
+  assert.equal(languageOf("NIM KodeMK SKS"), null);
+  assert.match(validateQuestion({ ...good, sourceQuote: "a protein that speeds up a reaction in the cell" }, notes).join(), /in Indonesian, but the material is in English/);
 });

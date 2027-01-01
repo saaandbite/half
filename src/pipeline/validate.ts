@@ -1,5 +1,5 @@
 import { normal, parseNumber } from "./score.ts";
-import { words } from "./text.ts";
+import { languageOf, words } from "./text.ts";
 import type { Question } from "./types.ts";
 
 const overlap = (a: string[], b: string[]) => {
@@ -50,6 +50,8 @@ export function validateQuestion(q: Question, material?: string): string[] {
       if (overlap(words(a.text), words(b.text)).jaccard > 0.85) bad.push(`Facts ${a.id} and ${b.id} say nearly the same thing.`);
 
   if (material !== undefined) {
+    const [want, got] = [languageOf(material), languageOf([q.prompt, q.explanation, ...all.map((f) => f.text)].join(" "))];
+    if (want && got && want !== got) bad.push(`The question is in ${got}, but the material is in ${want}. Write all of it in ${want}.`);
     const quote = words(q.sourceQuote);
     if (quote.length < 4 || overlap(quote, words(material)).covered < 0.8) bad.push("sourceQuote is not taken from the material.");
   }

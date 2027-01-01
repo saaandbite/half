@@ -26,6 +26,23 @@ export function cleanPages(pages: string[]): string {
 
 export const words = (s: string): string[] => s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
+const COMMON: Record<string, string> = {
+  English: "the of and is to in that it for are with as on be this which from by an or not when",
+  Indonesian: "yang dan di dengan adalah untuk dari pada tidak ini itu atau ke dalam oleh jika karena akan sebuah setiap dapat juga",
+};
+
+/** The language of a text, or null when it is not one we can tell apart. */
+export function languageOf(text: string): string | null {
+  const count = (r: RegExp) => text.match(r)?.length ?? 0;
+  const letters = count(/\p{L}/gu) || 1;
+  if (count(/\p{Script=Arabic}/gu) / letters > 0.4) return "Arabic";
+  if (count(/\p{Script=Han}/gu) / letters > 0.3) return "Chinese";
+  const all = words(text);
+  const score = (l: string) => { const set = new Set(COMMON[l]!.split(" ")); return all.filter((w) => set.has(w)).length / (all.length || 1); };
+  const [best, other] = Object.keys(COMMON).sort((a, b) => score(b) - score(a));
+  return score(best!) > 0.06 && score(best!) > 2 * score(other!) ? best! : null;
+}
+
 export function splitPassages(text: string, size = 700): string[] {
   const out: string[] = [];
   let current = "";

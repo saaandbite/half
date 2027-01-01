@@ -1,3 +1,4 @@
+import { languageOf } from "./text.ts";
 import type { Kind, Question, Side } from "./types.ts";
 
 const obj = (properties: Record<string, object>) => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
@@ -112,7 +113,7 @@ export function generateUser(material: string, kind: Kind, avoid: string[], reje
     rejected
       ? `Your previous draft was rejected.\nDraft: ${JSON.stringify(rejected.draft)}\nProblem: ${rejected.problem}\nIf a detail is wrong or unclear, repair it and keep the case. If one card was enough, or the solvers disagreed twice, write a new and simpler case.`
       : "",
-    `${FOCUS[kind]} Write one question. Every text field a player sees must be in the language of the material.`,
+    `${FOCUS[kind]} Write one question. Every text field must be in ${languageOf(material) ?? "the language of the material"}${languageOf(material) === "Indonesian" ? "" : ", even though the example is in Indonesian"}.`,
   ].filter(Boolean).join("\n\n");
 }
 
